@@ -7,12 +7,12 @@ using Std.Prelude;
 fn add(l, r): i32 = l + r;
 
 fn (i32) twice: i32 = self + self;
-const five: i32 = 1 twice + 3;
+const five: i32 = 1.twice() + 3;
 
 type bool = match True, False;
 
 fn maybe(:left?: bool, :right?: bool): i32 =
-    match left?
+    match left? with
         True = 1,
         False = 0;
 

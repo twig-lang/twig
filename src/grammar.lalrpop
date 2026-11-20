@@ -33,32 +33,52 @@ Parameter: ast::Parameter = {
 };
 
 Arg: ast::Argument = {
-  <is_label: (":" <"id">)?> <e: Expr> =>
+  <is_label: (":" <"id">)?> <e: ExprNocase> =>
     ast::Argument {
       is_label,
       value: Box::new(e)
     },
 };
 
-Expr: ast::Expression = {
+Pattern: ast::Pattern = {
+  <"id"> => ast::Pattern::Name(<>),
+};
+
+Case: ast::Case = {
+  <p: Pattern> "=" <e: ExprNocase> =>
+    ast::Case(p, Box::new(e))
+};
+
+ExprNocase: ast::Expression = {
   #[precedence(level="0")]
   <p: Path> => ast::Expression::Variable(p),
-
   "self" => ast::Expression::Slf,
   <n: "int"> => ast::Expression::Int(n.0),
 
   #[precedence(level="1")]
   #[assoc(side="left")]
-  <l: Expr> <op: "binop"> <r: Expr> => ast::Expression::Binary {
+  <l: ExprNocase> <op: "binop"> <r: ExprNocase> => ast::Expression::Binary {
     lhs:Box::new(l),
     operator: op.0,
     rhs:Box::new(r)
   },
 
-  <recv: Expr> <name: "id"> <args: ParameterList<"(", Arg, ",", ")">> =>
+  <recv: ExprNocase> <args: ParameterList<"(", Arg, ",", ")">> =>
     ast::Expression::Call {
       callee: Box::new(recv),
       arguments: args
+    },
+};
+
+Expr: ast::Expression = {
+  #[precedence(level="0")]
+  <ExprNocase> => <>,
+
+  #[precedence(level="2")]
+  "match" <value: Expr> "with" <cases: Comma<Case, ",">> =>
+    ast::Expression::Match {
+      value: Box::new(value),
+      cases
     },
 };
 
@@ -169,5 +189,6 @@ extern {
         "int" => Token::Integer(<(u64, Option<token::IntegerHint>)>),
         "type" => Token::Type,
         "match" => Token::Match,
+        "with" => Token::With,
     }
 }
