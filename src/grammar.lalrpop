@@ -12,6 +12,8 @@ Comma<T,S>: Vec<T> = {
     },
 };
 
+Opt<T>: bool = { => false, T => true };
+
 ParameterList<L,T,S,R>: Vec<T> = {
   => vec![],
   L <res: Comma<T, S>> R => res,
@@ -22,9 +24,9 @@ Type: ast::Type = {
 };
 
 Parameter: ast::Parameter = {
-  <name: "id"> <ty: (":" <Type>)?> =>
+  <is_label: Opt<":">> <name: "id"> <ty: (":" <Type>)?> =>
     ast::Parameter {
-        is_label: false,
+        is_label,
         name,
         ty
     },
@@ -87,11 +89,28 @@ Path: ast::Path = {
   <s: Path> "." <m:"id"> => ast::Path::Child(Box::new(s), m)
 };
 
+TMatchCase: ast::TPattern = {
+  <"id"> => ast::TPattern::Name(<>),
+};
+
+Type2: ast::Type = {
+  <Type> => <>,
+
+  "match" <cases: Comma<TMatchCase, ",">> =>
+    ast::Type::Match(cases),
+};
+
 Decl: ast::Declaration = {
   "fn" <name: FunctionName> ":" <ret: Type> ";" =>
     ast::Declaration::Function {
       name,
       ty: Box::new(ret)
+    },
+
+  "type" <name: "id"> "=" <ty: Type2> ";" =>
+    ast::Declaration::Type {
+      name,
+      ty:Box::new(ty)
     },
 };
 
@@ -148,5 +167,7 @@ extern {
         "self" => Token::Slf,
         "const" => Token::Const,
         "int" => Token::Integer(<(u64, Option<token::IntegerHint>)>),
+        "type" => Token::Type,
+        "match" => Token::Match,
     }
 }

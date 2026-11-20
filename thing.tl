@@ -11,7 +11,7 @@ const five: i32 = 1 twice + 3;
 
 type bool = match True, False;
 
-fn maybe(:left? bool, :right? bool) =
+fn maybe(:left?: bool, :right?: bool): i32 =
     match left?
         True = 1,
         False = 0;
