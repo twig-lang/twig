@@ -128,15 +128,15 @@ pub enum Token {
     LCurl,
     #[token(r"}")]
     RCurl,
-    #[token(r"=", priority = 1)]
+    #[token(r"=", priority = 3)]
     Equal,
     #[token(r"#")]
     Hash,
     #[token(r",")]
     Comma,
-    #[token(r"@", priority = 1)]
+    #[token(r"@", priority = 3)]
     At,
-    #[token(r"&", priority = 1)]
+    #[token(r"&", priority = 3)]
     Ref,
     #[token(r";")]
     Semicolon,

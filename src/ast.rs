@@ -37,6 +37,9 @@ pub enum Expression {
     // pass
     Pass,
 
+    // self
+    Slf,
+
     // literals
     Int(u64),
     Float(f64),
@@ -56,6 +59,12 @@ pub enum Expression {
 
     // expr as type
     Cast(Box<Self>, Box<Type>),
+
+    Binary {
+        lhs: Box<Self>,
+        operator: String,
+        rhs: Box<Self>,
+    },
 
     // expr ( arg... )
     Call {

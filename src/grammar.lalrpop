@@ -12,8 +12,13 @@ Comma<T,S>: Vec<T> = {
     },
 };
 
+ParameterList<L,T,S,R>: Vec<T> = {
+  => vec![],
+  L <res: Comma<T, S>> R => res,
+};
+
 Type: ast::Type = {
-  <p: Path> => ast::Type::Named(p),
+  <p: Path> => ast::Type::Named(p)
 };
 
 Parameter: ast::Parameter = {
@@ -25,8 +30,34 @@ Parameter: ast::Parameter = {
     },
 };
 
-Expr: ast::Expression = {
+Arg: ast::Argument = {
+  <is_label: (":" <"id">)?> <e: Expr> =>
+    ast::Argument {
+      is_label,
+      value: Box::new(e)
+    },
+};
 
+Expr: ast::Expression = {
+  #[precedence(level="0")]
+  <p: Path> => ast::Expression::Variable(p),
+
+  "self" => ast::Expression::Slf,
+  <n: "int"> => ast::Expression::Int(n.0),
+
+  #[precedence(level="1")]
+  #[assoc(side="left")]
+  <l: Expr> <op: "binop"> <r: Expr> => ast::Expression::Binary {
+    lhs:Box::new(l),
+    operator: op.0,
+    rhs:Box::new(r)
+  },
+
+  <recv: Expr> <name: "id"> <args: ParameterList<"(", Arg, ",", ")">> =>
+    ast::Expression::Call {
+      callee: Box::new(recv),
+      arguments: args
+    },
 };
 
 FunctionName: ast::FunctionName = {
@@ -35,6 +66,13 @@ FunctionName: ast::FunctionName = {
         recv: Box::new(recv),
         name: name.0,
         rhs: rhs,
+    },
+
+  "(" <recv: Type> ")" <name: "id"> <parameters: ParameterList<"(", Parameter, ",", ")">> =>
+    ast::FunctionName::Method {
+        recv: Box::new(recv),
+        name: name,
+        parameters,
     },
 
   <name: "id"> "(" <parameters: Comma<Parameter, ",">> ")" =>
@@ -75,6 +113,13 @@ Top: ast::Toplevel = {
       ret: Box::new(ty),
       val: Box::new(val),
     },
+
+  "const" <name: "id"> <ty: (":" <Type>)?> "=" <val: Expr> ";" =>
+    ast::Toplevel::Value {
+      name,
+      ty: ty.map(Box::new),
+      val: Box::new(val)
+    },
 };
 
 pub Grammar: Vec<ast::Toplevel> = {
@@ -100,5 +145,8 @@ extern {
         "fn" => Token::Fn,
         "=" => Token::Equal,
         "," => Token::Comma,
+        "self" => Token::Slf,
+        "const" => Token::Const,
+        "int" => Token::Integer(<(u64, Option<token::IntegerHint>)>),
     }
 }
