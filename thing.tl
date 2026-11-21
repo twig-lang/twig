@@ -6,7 +6,7 @@ using Std.Prelude;
 
 fn add(l, r): i32 = l + r;
 
-fn (i32) twice: i32 = self + self;
+fn (i32) twice(): i32 = self + self;
 const five: i32 = 1.twice() + 3;
 
 type bool = match True, False;

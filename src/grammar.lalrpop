@@ -15,7 +15,6 @@ Comma<T,S>: Vec<T> = {
 Opt<T>: bool = { => false, T => true };
 
 ParameterList<L,T,S,R>: Vec<T> = {
-  => vec![],
   L <res: Comma<T, S>> R => res,
 };
 
@@ -33,7 +32,7 @@ Parameter: ast::Parameter = {
 };
 
 Arg: ast::Argument = {
-  <is_label: (":" <"id">)?> <e: ExprNocase> =>
+  <is_label: (":" <"id">)?> <e: Expr> =>
     ast::Argument {
       is_label,
       value: Box::new(e)
@@ -45,34 +44,44 @@ Pattern: ast::Pattern = {
 };
 
 Case: ast::Case = {
-  <p: Pattern> "=" <e: ExprNocase> =>
+  <p: Pattern> "=" <e: Expr> =>
     ast::Case(p, Box::new(e))
 };
 
-ExprNocase: ast::Expression = {
+Expr: ast::Expression = {
+
   #[precedence(level="0")]
-  <p: Path> => ast::Expression::Variable(p),
+  <p:"id"> => ast::Expression::Variable(ast::Path::Atom(p)),
   "self" => ast::Expression::Slf,
   <n: "int"> => ast::Expression::Int(n.0),
 
+  <l: Expr> "." <r: "id"> => ast::Expression::Member {
+    recv: Box::new(l),
+    member: r,
+  },
+
   #[precedence(level="1")]
   #[assoc(side="left")]
-  <l: ExprNocase> <op: "binop"> <r: ExprNocase> => ast::Expression::Binary {
+  <recv: Expr> <args: ParameterList<"(", Arg, ",", ")">> =>
+    ast::Expression::Call {
+      callee: Box::new(recv),
+      arguments: args
+    },
+
+  #[precedence(level="2")]
+  #[assoc(side="left")]
+  <l: Expr> <op: "binop"> <r: Expr> => ast::Expression::Binary {
     lhs:Box::new(l),
     operator: op.0,
     rhs:Box::new(r)
   },
 
-  <recv: ExprNocase> <args: ParameterList<"(", Arg, ",", ")">> =>
-    ast::Expression::Call {
-      callee: Box::new(recv),
-      arguments: args
-    },
 };
 
-Expr: ast::Expression = {
+/*
+ExprExt: ast::Expression = {
   #[precedence(level="0")]
-  <ExprNocase> => <>,
+  <Expr> => <>,
 
   #[precedence(level="2")]
   "match" <value: Expr> "with" <cases: Comma<Case, ",">> =>
@@ -81,6 +90,7 @@ Expr: ast::Expression = {
       cases
     },
 };
+*/
 
 FunctionName: ast::FunctionName = {
   "(" <recv: Type> ")" <name: "binop"> "(" <rhs: Parameter> ")" =>

@@ -37,6 +37,12 @@ pub enum Expression {
     // pass
     Pass,
 
+    // recv . id
+    Member {
+        recv: Box<Self>,
+        member: String,
+    },
+
     // self
     Slf,
 
