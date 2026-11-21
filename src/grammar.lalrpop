@@ -18,6 +18,11 @@ ParameterList<L,T,S,R>: Vec<T> = {
   L <res: Comma<T, S>> R => res,
 };
 
+ParameterList0<L,T,S,R>: Vec<T> = {
+  => vec![],
+  L <res: Comma<T, S>> R => res,
+};
+
 Type: ast::Type = {
   <p: Path> => ast::Type::Named(p),
   "pass" => ast::Type::Pass,
@@ -49,11 +54,23 @@ Case: ast::Case = {
     ast::Case(p, Box::new(e))
 };
 
+ParenExpr: ast::Expression = {
+  <Expr> => <>,
+
+  <l: ParenExpr> ";" <r: Expr> =>
+    ast::Expression::Sequence {
+      before: Box::new(l),
+      after: Box::new(r),
+    },
+};
+
 Expr: ast::Expression = {
   #[precedence(level="3")]
   "#" <Path> => ast::Expression::FunctionRef(<>),
 
   #[precedence(level="0")]
+  "(" <ParenExpr> ")" => <>,
+
   <p:"id"> => ast::Expression::Variable(ast::Path::Atom(p)),
   "self" => ast::Expression::Slf,
   <n: "int"> => ast::Expression::Int(n.0),
@@ -159,7 +176,9 @@ Mexpr: ast::MExpression = {
   "import" <p: Path> => ast::MExpression::Import(p),
 
   <f: Mexpr> <args: ParameterList<"(", Marg, ",", ")">> =>
-    ast::MExpression::Call(Box::new(f), args)
+    ast::MExpression::Call(Box::new(f), args),
+
+  "(" <Top*> ")" => ast::MExpression::Mod(<>),
 };
 
 TypeExt: ast::Type = {
@@ -167,6 +186,36 @@ TypeExt: ast::Type = {
 
   "match" <cases: Comma<TMatchCase, ",">> =>
     ast::Type::Match(cases),
+};
+
+Mtype: ast::MType = {
+  #[precedence(level="0")]
+  "(" <Decl*> ")" => ast::MType::Sig(<>),
+  <Path> => ast::MType::Variable(<>),
+
+  #[precedence(level="1")]
+  #[assoc(side="left")]
+  <l: Mtype> "&" <r: Mtype> => ast::MType::Join(
+    Box::new(l),
+    Box::new(r),
+  ),
+};
+
+
+Mparameter: ast::MParameter = {
+  <is_label: Opt<":">> "type" <name: "id"> =>
+    ast::MParameter {
+        is_label,
+        name,
+        ty: ast::MParameterType::Type,
+    },
+
+  <is_label: Opt<":">> <name: "id"> <ty: (":" <Mtype>)> =>
+    ast::MParameter {
+        is_label,
+        name,
+        ty: ast::MParameterType::Module(ty),
+    },
 };
 
 Decl: ast::Declaration = {
@@ -182,10 +231,22 @@ Decl: ast::Declaration = {
       ty:Box::new(ty)
     },
 
-  "module" <name: "id"> "=" <value: Mexpr> ";" =>
+  "type" <"id"> ";" =>
+    ast::Declaration::AbstractType(<>),
+
+  "module" <name: "id"> <params: ParameterList0<"(", Mparameter, ",", ")">>
+    <ty: (":" <Mtype>)?> "=" <value: Mexpr> ";" =>
     ast::Declaration::Module {
       name,
-      parameters: vec![],
+      parameters: params,
+      value: Box::new(value),
+      ty: ty.map(Box::new),
+    },
+
+  "sig" <name: "id"> <params: ParameterList0<"(", Mparameter, ",", ")">> "=" <value: Mtype> ";" =>
+    ast::Declaration::Sig {
+      name,
+      parameters: params,
       value: Box::new(value),
     }
 };
@@ -250,5 +311,7 @@ extern {
         "import" => Token::Import,
         "as" => Token::As,
         "pass" => Token::Pass,
+        "sig" => Token::Sig,
+        "&" => Token::Ref,
     }
 }

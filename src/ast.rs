@@ -173,7 +173,7 @@ pub enum MType {
 }
 
 pub enum MParameterType {
-    Module(Option<MType>),
+    Module(MType),
     Type,
 }
 
@@ -249,6 +249,7 @@ pub enum Declaration {
         name: String,
         parameters: Vec<MParameter>,
         value: Box<MExpression>,
+        ty: Option<Box<MType>>,
     },
 
     // sig name [(params...)] = mty

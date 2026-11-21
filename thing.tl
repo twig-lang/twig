@@ -34,15 +34,17 @@ const example = IntArray.filled(:length 16, :value 1)[1];
 
 sig BitNot = (
   type t;
-  fn (t) not: t);
+  fn (t) not(): t;
+);
 
 sig BitOr = (
   type t;
-  fn (t) | t: t);
+  fn (t) | (_: t): t;
+);
 
-module Nor(M: BitOr + BitNot) = (
+module Nor(M: BitOr & BitNot) = (
     type t = M.t;
-    (t) |~ (other: t): t = (self | other) not;
+    fn (t) |~ (other: t): t = (self | other).not();
 );
 
 const st: str = 'example!';
