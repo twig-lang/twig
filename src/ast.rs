@@ -219,9 +219,33 @@ pub enum FunctionName {
 
 pub enum Declaration {
     AbstractType(String),
-    Type { name: String, ty: Box<Type> },
-    Value { name: String, ty: Box<Type> },
-    Function { name: FunctionName, ty: Box<Type> },
+
+    Type {
+        name: String,
+        ty: Box<Type>,
+    },
+    Value {
+        name: String,
+        ty: Box<Type>,
+    },
+    Function {
+        name: FunctionName,
+        ty: Box<Type>,
+    },
+
+    // module name [(params...)] = mexpr
+    Module {
+        name: String,
+        parameters: Vec<MParameter>,
+        value: Box<MExpression>,
+    },
+
+    // sig name [(params...)] = mty
+    Sig {
+        name: String,
+        parameters: Vec<MParameter>,
+        value: Box<MType>,
+    },
 }
 
 pub enum Toplevel {
@@ -250,20 +274,6 @@ pub enum Toplevel {
 
     // extends <path>, a la OCaml includes
     Extends(Path),
-
-    // module name [(params...)] = mexpr
-    ModuleDefinition {
-        name: String,
-        parameters: Vec<MParameter>,
-        value: Box<MExpression>,
-    },
-
-    // sig name [(params...)] = mty
-    SigDefinition {
-        name: String,
-        parameters: Vec<MParameter>,
-        value: Box<MType>,
-    },
 
     // module [(params...)] [: mtype]
     ModuleParameters {

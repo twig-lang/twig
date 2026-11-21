@@ -49,6 +49,8 @@ Case: ast::Case = {
 };
 
 Expr: ast::Expression = {
+  #[precedence(level="3")]
+  "#" <Path> => ast::Expression::FunctionRef(<>),
 
   #[precedence(level="0")]
   <p:"id"> => ast::Expression::Variable(ast::Path::Atom(p)),
@@ -120,7 +122,28 @@ TMatchCase: ast::TPattern = {
   <"id"> => ast::TPattern::Name(<>),
 };
 
-Type2: ast::Type = {
+Margval: ast::MArgumentValue = {
+  <Mexpr> => ast::MArgumentValue::M(<>),
+  "type" <Type> => ast::MArgumentValue::T(<>),
+};
+
+Marg: ast::MArgument = {
+  <label: (":" <"id">)?> <e: Margval> =>
+    ast::MArgument {
+      label,
+      value: Box::new(e)
+    },
+};
+
+Mexpr: ast::MExpression = {
+  <p: Path> => ast::MExpression::Variable(p),
+  "import" <p: Path> => ast::MExpression::Import(p),
+
+  <f: Mexpr> <args: ParameterList<"(", Marg, ",", ")">> =>
+    ast::MExpression::Call(Box::new(f), args)
+};
+
+TypeExt: ast::Type = {
   <Type> => <>,
 
   "match" <cases: Comma<TMatchCase, ",">> =>
@@ -134,11 +157,18 @@ Decl: ast::Declaration = {
       ty: Box::new(ret)
     },
 
-  "type" <name: "id"> "=" <ty: Type2> ";" =>
+  "type" <name: "id"> "=" <ty: TypeExt> ";" =>
     ast::Declaration::Type {
       name,
       ty:Box::new(ty)
     },
+
+  "module" <name: "id"> "=" <value: Mexpr> ";" =>
+    ast::Declaration::Module {
+      name,
+      parameters: vec![],
+      value: Box::new(value),
+    }
 };
 
 Top: ast::Toplevel = {
@@ -197,5 +227,7 @@ extern {
         "type" => Token::Type,
         "match" => Token::Match,
         "with" => Token::With,
+        "module" => Token::Module,
+        "import" => Token::Import,
     }
 }
