@@ -196,6 +196,17 @@ pub enum FunctionName {
         parameters: Vec<Parameter>,
     },
 
+    // (recv) as
+    Cast {
+        recv: Box<Type>,
+    },
+
+    // (recv) [ param ]
+    Index {
+        recv: Box<Type>,
+        index: Parameter,
+    },
+
     // (recv) name(param...)
     Method {
         recv: Box<Type>,

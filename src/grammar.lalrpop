@@ -19,7 +19,8 @@ ParameterList<L,T,S,R>: Vec<T> = {
 };
 
 Type: ast::Type = {
-  <p: Path> => ast::Type::Named(p)
+  <p: Path> => ast::Type::Named(p),
+  "pass" => ast::Type::Pass,
 };
 
 Parameter: ast::Parameter = {
@@ -56,6 +57,7 @@ Expr: ast::Expression = {
   <p:"id"> => ast::Expression::Variable(ast::Path::Atom(p)),
   "self" => ast::Expression::Slf,
   <n: "int"> => ast::Expression::Int(n.0),
+  "pass" => ast::Expression::Pass,
 
   <l: Expr> "." <r: "id"> => ast::Expression::Member {
     recv: Box::new(l),
@@ -68,6 +70,13 @@ Expr: ast::Expression = {
     ast::Expression::Call {
       callee: Box::new(recv),
       arguments: args
+    },
+
+  #[assoc(side="left")]
+  <recv: Expr> "[" <index: Expr> "]" =>
+    ast::Expression::Index {
+      value: Box::new(recv),
+      index: Box::new(index)
     },
 
   #[precedence(level="2")]
@@ -99,6 +108,12 @@ FunctionName: ast::FunctionName = {
         rhs: rhs,
     },
 
+  "(" <recv: Type> ")" "[" <index: Parameter> "]" =>
+    ast::FunctionName::Index {
+        recv: Box::new(recv),
+        index,
+    },
+
   "(" <recv: Type> ")" <name: "id"> <parameters: ParameterList<"(", Parameter, ",", ")">> =>
     ast::FunctionName::Method {
         recv: Box::new(recv),
@@ -111,6 +126,10 @@ FunctionName: ast::FunctionName = {
         name,
         parameters,
     },
+
+  "(" <recv: Type> ")" "as" => ast::FunctionName::Cast {
+    recv: Box::new(recv),
+  },
 };
 
 Path: ast::Path = {
@@ -229,5 +248,7 @@ extern {
         "with" => Token::With,
         "module" => Token::Module,
         "import" => Token::Import,
+        "as" => Token::As,
+        "pass" => Token::Pass,
     }
 }
