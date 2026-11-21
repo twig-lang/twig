@@ -75,10 +75,8 @@ Expr: ast::Expression = {
     operator: op.0,
     rhs:Box::new(r)
   },
-
 };
 
-/*
 ExprExt: ast::Expression = {
   #[precedence(level="0")]
   <Expr> => <>,
@@ -90,7 +88,6 @@ ExprExt: ast::Expression = {
       cases
     },
 };
-*/
 
 FunctionName: ast::FunctionName = {
   "(" <recv: Type> ")" <name: "binop"> "(" <rhs: Parameter> ")" =>
@@ -156,7 +153,7 @@ Top: ast::Toplevel = {
         child: Box::new(t)
     },
 
-  "fn" <name: FunctionName> ":" <ty: Type> "=" <val: Expr> ";" =>
+  "fn" <name: FunctionName> ":" <ty: Type> "=" <val: ExprExt> ";" =>
     ast::Toplevel::Function {
       name,
       ret: Box::new(ty),
