@@ -51,3 +51,47 @@ const st: str = 'example!';
 const c: char = `c`;
 
 const pi: f64 = 3.141592f64;
+
+"it's THAT bad :("
+fn handle_exception(
+  inner: fn(label _: Error.t) i32
+): IntResult.t =
+  "handles the 'didnt throw' case"
+  label ok: IntResult.t with
+
+    "we MAY HAVE returned from the label, so we wrap it in an Error"
+    IntResult.Error(
+
+      "the label to pass to inner()"
+      label error: Error.t with
+
+        "if successful we GOTO ok"
+        break ok = IntResult.Ok(inner(error)));
+
+  "it should have been break LABEL with EXPR, but it was too ugly"
+
+"both declarations..."
+using Std.Prelude;
+extends Std;
+
+"and module-wide arguments and signature"
+module(type :Item): (
+  type t;
+  fn (t) [x: u32]: Item;
+);
+
+type t = pass;
+fn (t) [x: u32]: Item = pass;
+
+"mutable stuff (i actually forgot about set lol)"
+fn factorial(var x: u32): u32 = (
+  let var r = 1;
+
+  "maybe i should add if/else and while statements?"
+  while x > 2 do (
+    set r = r * x;
+    set x = x - 1
+  );
+
+  r
+);

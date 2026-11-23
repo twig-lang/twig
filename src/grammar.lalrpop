@@ -74,6 +74,9 @@ Expr: ast::Expression = {
   <p:"id"> => ast::Expression::Variable(ast::Path::Atom(p)),
   "self" => ast::Expression::Slf,
   <n: "int"> => ast::Expression::Int(n.0),
+  <n: "flt"> => ast::Expression::Float(n.0),
+  <"str"> => ast::Expression::String(<>),
+  <"chr"> => ast::Expression::Char(<>),
   "pass" => ast::Expression::Pass,
 
   <l: Expr> "." <r: "id"> => ast::Expression::Member {
@@ -313,5 +316,8 @@ extern {
         "pass" => Token::Pass,
         "sig" => Token::Sig,
         "&" => Token::Ref,
+        "str" => Token::String(<String>),
+        "chr" => Token::Character(<char>),
+        "flt" => Token::Float(<(f64, Option<token::FloatHint>)>),
     }
 }

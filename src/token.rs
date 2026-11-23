@@ -10,6 +10,12 @@ pub enum Error {
     InvalidInt(std::num::ParseIntError),
 }
 
+impl From<()> for Error {
+    fn from(value: ()) -> Self {
+        Self::default()
+    }
+}
+
 impl From<std::num::ParseFloatError> for Error {
     fn from(value: std::num::ParseFloatError) -> Self {
         Self::InvalidFloat(value)
@@ -90,6 +96,16 @@ fn operator_cb(l: &mut logos::Lexer<Token>) -> Result<(String, usize), Error> {
     Ok((value, 0))
 }
 
+fn str_cb(l: &mut logos::Lexer<Token>) -> Result<String, ()> {
+    let value = l.slice().into();
+    Ok(value)
+}
+
+fn chr_cb(l: &mut logos::Lexer<Token>) -> Result<char, ()> {
+    let value = l.slice().chars().nth(1).unwrap();
+    Ok(value)
+}
+
 #[derive(Debug, Clone, Logos)]
 #[logos(error = Error)]
 #[logos(skip r"[ \r\n\t]+")]
@@ -110,11 +126,11 @@ pub enum Token {
     #[regex(r"\d+\.\d+", float_cb)]
     Float((f64, Option<FloatHint>)),
 
-    #[regex(r"`.`")]
-    Character,
+    #[regex(r"`.`", chr_cb)]
+    Character(char),
 
-    #[regex(r"'([^'])*'")]
-    String,
+    #[regex(r"'([^'])*'", str_cb)]
+    String(String),
 
     #[token(r"(")]
     LParen,
@@ -190,8 +206,8 @@ impl std::fmt::Display for Token {
             Self::UnaryOperator => "operator",
             Self::Integer((n, _)) => return f.write_fmt(format_args!("{n}")),
             Self::Float((n, _)) => return f.write_fmt(format_args!("{n}")),
-            Self::Character => "char",
-            Self::String => "string",
+            Self::Character(c) => return f.write_fmt(format_args!("`{c:?}`")),
+            Self::String(s) => return f.write_fmt(format_args!("{s:?}")),
             Self::LParen => "(",
             Self::RParen => ")",
             Self::LBrac => "[",
