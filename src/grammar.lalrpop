@@ -283,7 +283,11 @@ Decl: ast::Declaration = {
       name,
       parameters: params,
       value: Box::new(value),
-    }
+    },
+
+  "using" <Path> ";" => ast::Declaration::Using(<>),
+
+  "extends" <Path> ";" => ast::Declaration::Extends(<>),
 };
 
 MaybeType: ast::Type = {
@@ -293,8 +297,6 @@ MaybeType: ast::Type = {
 
 Top: ast::Toplevel = {
   <d: Decl> => ast::Toplevel::Decl(d),
-
-  "using" <p: Path> ";" => ast::Toplevel::Using(p),
 
   "#" "[" <head:"id"> "]" <t: Top> =>
     ast::Toplevel::Attribute {
@@ -318,8 +320,18 @@ Top: ast::Toplevel = {
     },
 };
 
+FileTop: ast::Toplevel = {
+  <Top> => <>,
+
+  "module" <params: ParameterList0<"(", Mparameter, ",", ")">> <ty: (":" <Mtype>)?> ";" =>
+    ast::Toplevel::ModuleParameters {
+      parameters: params,
+      ty,
+    },
+};
+
 pub Grammar: Vec<ast::Toplevel> = {
-    Top* => <>
+    FileTop* => <>
 };
 
 extern {
@@ -359,7 +371,8 @@ extern {
         "label" => Token::Label,
         "break" => Token::Break,
         "in" => Token::In,
-        "{"=>Token::LCurl,
-        "}"=>Token::RCurl,
+        "{" => Token::LCurl,
+        "}" => Token::RCurl,
+        "extends" => Token::Extends,
     }
 }

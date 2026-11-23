@@ -271,6 +271,12 @@ pub enum Declaration {
         parameters: Vec<MParameter>,
         value: Box<MType>,
     },
+
+    // using <path>, a la OCaml open
+    Using(Path),
+
+    // extends <path>, a la OCaml includes
+    Extends(Path),
 }
 
 pub enum Toplevel {
@@ -293,12 +299,6 @@ pub enum Toplevel {
         val: Box<Expression>,
         ret: Box<Type>,
     },
-
-    // using <path>, a la OCaml open
-    Using(Path),
-
-    // extends <path>, a la OCaml includes
-    Extends(Path),
 
     // module [(params...)] [: mtype]
     ModuleParameters {

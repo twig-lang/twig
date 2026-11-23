@@ -90,7 +90,7 @@ using Std.Prelude;
 extends Std;
 
 "and module-wide arguments and signature"
-module(type :Item): (
+module(type Item): (
   type t;
   fn (t) [x: u32] Item;
 );
