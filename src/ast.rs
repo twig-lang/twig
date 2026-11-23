@@ -21,7 +21,7 @@ pub enum Path {
 
 // [: label] value
 pub struct Argument {
-    pub is_label: Option<String>,
+    pub keyword: Option<String>,
     pub value: Box<Expression>,
 }
 
@@ -52,10 +52,16 @@ pub enum Expression {
     String(String),
     Char(char),
 
-    // break [name] [ ( expr ) ]
+    Label {
+        name: String,
+        ty: Box<Type>,
+        inner: Box<Self>,
+    },
+
+    // break [name] [= expr]
     Break {
-        label: Option<String>,
-        value: Option<Box<Self>>,
+        label: String,
+        value: Box<Self>,
     },
 
     // # path
@@ -110,6 +116,11 @@ pub enum TPattern {
     Name(String),
 }
 
+pub struct AnonParameter {
+    pub is_label: bool,
+    pub ty: Type,
+}
+
 pub enum Type {
     // pass
     Pass,
@@ -119,7 +130,7 @@ pub enum Type {
 
     // fn (type...) -> type
     Function {
-        arguments: Vec<Type>,
+        arguments: Vec<AnonParameter>,
         ret: Box<Type>,
     },
 
@@ -185,8 +196,10 @@ pub struct MParameter {
 
 pub struct Parameter {
     pub is_label: bool,
+    pub is_keyword: bool,
     pub name: String,
-    pub ty: Option<Type>,
+    pub ty: Type,
+    pub default: Option<Box<Expression>>,
 }
 
 pub enum FunctionName {

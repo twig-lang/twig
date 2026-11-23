@@ -196,6 +196,8 @@ pub enum Token {
     Using,
     #[token(r"defer")]
     Defer,
+    #[token(r"in")]
+    In,
 }
 
 impl std::fmt::Display for Token {
@@ -240,6 +242,7 @@ impl std::fmt::Display for Token {
             Self::Slf => "self",
             Self::Using => "using",
             Self::Defer => "defer",
+            Self::In => "in",
         })
     }
 }

@@ -23,24 +23,37 @@ ParameterList0<L,T,S,R>: Vec<T> = {
   L <res: Comma<T, S>> R => res,
 };
 
+AnonParameter: ast::AnonParameter = {
+  <is_label: Opt<"label">> <ty: Type> => ast::AnonParameter { is_label, ty },
+};
+
 Type: ast::Type = {
   <p: Path> => ast::Type::Named(p),
   "pass" => ast::Type::Pass,
+  "fn" "(" <arguments: Comma<AnonParameter, ",">> ")" <ret: MaybeType> =>
+    ast::Type::Function {
+      arguments,
+      ret: Box::new(ret)
+    },
 };
 
 Parameter: ast::Parameter = {
-  <is_label: Opt<":">> <name: "id"> <ty: (":" <Type>)?> =>
+  <is_label: Opt<"label">> <is_keyword: Opt<":">> <name: "id"> <ty: (":" <Type>)>
+  <default: ("=" <Expr>)?>
+  =>
     ast::Parameter {
         is_label,
+        is_keyword,
         name,
-        ty
+        ty,
+        default: default.map(Box::new)
     },
 };
 
 Arg: ast::Argument = {
-  <is_label: (":" <"id">)?> <e: Expr> =>
+  <keyword: (":" <"id">)?> <e: Expr> =>
     ast::Argument {
-      is_label,
+      keyword,
       value: Box::new(e)
     },
 };
@@ -62,6 +75,11 @@ ParenExpr: ast::Expression = {
       before: Box::new(l),
       after: Box::new(r),
     },
+};
+
+MaybeExpr: ast::Expression = {
+  => ast::Expression::Pass,
+  <Expr> => <>
 };
 
 Expr: ast::Expression = {
@@ -99,6 +117,19 @@ Expr: ast::Expression = {
       index: Box::new(index)
     },
 
+  "label" <name: "id"> <ty: MaybeType> "{" <inner: ExprExt> "}" =>
+    ast::Expression::Label {
+      name,
+      ty: Box::new(ty),
+      inner: Box::new(inner)
+    },
+
+  "match" <value: Expr> "{" <cases: Comma<Case, ",">> "}" =>
+    ast::Expression::Match {
+      value: Box::new(value),
+      cases
+    },
+
   #[precedence(level="2")]
   #[assoc(side="left")]
   <l: Expr> <op: "binop"> <r: Expr> => ast::Expression::Binary {
@@ -106,18 +137,19 @@ Expr: ast::Expression = {
     operator: op.0,
     rhs:Box::new(r)
   },
+
+    "break" <label: "id"> "(" <value: MaybeExpr> ")" =>
+      ast::Expression::Break {
+        label,
+        value: Box::new(value),
+      }
 };
 
 ExprExt: ast::Expression = {
   #[precedence(level="0")]
   <Expr> => <>,
 
-  #[precedence(level="2")]
-  "match" <value: Expr> "with" <cases: Comma<Case, ",">> =>
-    ast::Expression::Match {
-      value: Box::new(value),
-      cases
-    },
+
 };
 
 FunctionName: ast::FunctionName = {
@@ -222,7 +254,7 @@ Mparameter: ast::MParameter = {
 };
 
 Decl: ast::Declaration = {
-  "fn" <name: FunctionName> ":" <ret: Type> ";" =>
+  "fn" <name: FunctionName> <ret: MaybeType> ";" =>
     ast::Declaration::Function {
       name,
       ty: Box::new(ret)
@@ -254,6 +286,11 @@ Decl: ast::Declaration = {
     }
 };
 
+MaybeType: ast::Type = {
+  => ast::Type::Pass,
+  <Type> => <>,
+};
+
 Top: ast::Toplevel = {
   <d: Decl> => ast::Toplevel::Decl(d),
 
@@ -266,7 +303,7 @@ Top: ast::Toplevel = {
         child: Box::new(t)
     },
 
-  "fn" <name: FunctionName> ":" <ty: Type> "=" <val: ExprExt> ";" =>
+  "fn" <name: FunctionName> <ty: MaybeType> "=" <val: ExprExt> ";" =>
     ast::Toplevel::Function {
       name,
       ret: Box::new(ty),
@@ -319,5 +356,10 @@ extern {
         "str" => Token::String(<String>),
         "chr" => Token::Character(<char>),
         "flt" => Token::Float(<(f64, Option<token::FloatHint>)>),
+        "label" => Token::Label,
+        "break" => Token::Break,
+        "in" => Token::In,
+        "{"=>Token::LCurl,
+        "}"=>Token::RCurl,
     }
 }
