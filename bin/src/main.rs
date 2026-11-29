@@ -1,3 +1,4 @@
+use sema;
 use text::{grammar, token};
 
 use ariadne::{self};
