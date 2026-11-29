@@ -35,18 +35,42 @@ Type: ast::Type = {
       arguments,
       ret: Box::new(ret)
     },
+
+  "[" <len: "int"> "]" <item: Type> =>
+    ast::Type::Array {
+      length: len.0 as usize,
+      item: Box::new(item),
+    },
+
+  "@" <is_mutable: Opt<"var">> <item: Type> =>
+    ast::Type::Pointer {
+      is_mutable,
+      item: Box::new(item),
+    },
 };
 
 Parameter: ast::Parameter = {
-  <is_label: Opt<"label">> <is_keyword: Opt<":">> <name: "id"> <ty: (":" <Type>)>
-  <default: ("=" <Expr>)?>
-  =>
-    ast::Parameter {
-        is_label,
-        is_keyword,
-        name,
-        ty,
-        default: default.map(Box::new)
+  "label" <is_keyword: Opt<":">> <name: "id"> <ty: Type> =>
+    ast::Parameter::Label {
+      is_keyword,
+      name,
+      ty
+    },
+
+
+  <is_mutable: Opt<"var">> ":" <name: "id"> <ty: Type> <default: ("=" <Expr>)?> =>
+    ast::Parameter::Keyword {
+      is_mutable,
+      name,
+      ty,
+      default: default.map(Box::new)
+    },
+
+  <is_mutable: Opt<"var">> <name: "id"> <ty: Type> =>
+    ast::Parameter::Positional {
+      is_mutable,
+      name,
+      ty,
     },
 };
 
@@ -70,6 +94,12 @@ Case: ast::Case = {
 ParenExpr: ast::Expression = {
   <Expr> => <>,
 
+  <t: Top> <r: Expr> =>
+    ast::Expression::Sequence {
+      before: Box::new(ast::Expression::InlineToplevel(Box::new(t))),
+      after: Box::new(r)
+    },
+
   <l: ParenExpr> ";" <r: Expr> =>
     ast::Expression::Sequence {
       before: Box::new(l),
@@ -82,13 +112,8 @@ MaybeExpr: ast::Expression = {
   <Expr> => <>
 };
 
-Expr: ast::Expression = {
-  #[precedence(level="3")]
-  "#" <Path> => ast::Expression::FunctionRef(<>),
-
-  #[precedence(level="0")]
+Prim: ast::Expression = {
   "(" <ParenExpr> ")" => <>,
-
   <p:"id"> => ast::Expression::Variable(ast::Path::Atom(p)),
   "self" => ast::Expression::Slf,
   <n: "int"> => ast::Expression::Int(n.0),
@@ -96,11 +121,23 @@ Expr: ast::Expression = {
   <"str"> => ast::Expression::String(<>),
   <"chr"> => ast::Expression::Char(<>),
   "pass" => ast::Expression::Pass,
+};
+
+Expr: ast::Expression = {
+  #[precedence(level="3")]
+  "#" <Path> => ast::Expression::FunctionRef(<>),
+
+  #[precedence(level="0")]
+  <Prim> => <>,
+
+  "@" <inner: Prim> => ast::Expression::Load(Box::new(inner)),
 
   <l: Expr> "." <r: "id"> => ast::Expression::Member {
     recv: Box::new(l),
     member: r,
   },
+
+
 
   #[precedence(level="1")]
   #[assoc(side="left")]
@@ -138,11 +175,24 @@ Expr: ast::Expression = {
     rhs:Box::new(r)
   },
 
-    "break" <label: "id"> "(" <value: MaybeExpr> ")" =>
-      ast::Expression::Break {
-        label,
-        value: Box::new(value),
-      }
+  "break" <label: "id"> "(" <value: MaybeExpr> ")" =>
+    ast::Expression::Break {
+      label,
+      value: Box::new(value),
+    },
+
+  "while" <condition: Expr> "{" <body: ParenExpr> "}" =>
+    ast::Expression::While {
+      condition: Box::new(condition),
+      body: Box::new(body),
+    },
+
+  "set" <lv: Expr> "=" <rv: Expr> =>
+    ast::Expression::Set {
+      left: Box::new(lv),
+      right: Box::new(rv),
+    },
+
 };
 
 ExprExt: ast::Expression = {
@@ -312,8 +362,18 @@ Top: ast::Toplevel = {
       val: Box::new(val),
     },
 
+
+  "var" <name: "id"> <ty: (":" <Type>)?> "=" <val: Expr> ";" =>
+    ast::Toplevel::Value {
+      is_mutable: true,
+      name,
+      ty: ty.map(Box::new),
+      val: Box::new(val)
+    },
+
   "const" <name: "id"> <ty: (":" <Type>)?> "=" <val: Expr> ";" =>
     ast::Toplevel::Value {
+      is_mutable: false,
       name,
       ty: ty.map(Box::new),
       val: Box::new(val)
@@ -374,5 +434,9 @@ extern {
         "{" => Token::LCurl,
         "}" => Token::RCurl,
         "extends" => Token::Extends,
+        "var" => Token::Var,
+        "while" => Token::While,
+        "set" => Token::Set,
+        "@" => Token::At,
     }
 }

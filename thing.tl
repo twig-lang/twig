@@ -2,14 +2,14 @@ using Std.Prelude;
 
 "this is a comment!"
 
-#[extern] fn (i32) + (_:i32) i32;
+#[extern] fn (i32) + (_ i32) i32;
 
-fn add(l: i32, r: i32) i32 = l + r;
+fn add(l i32, r i32) i32 = l + r;
 
 fn addsub(
-  l: i32,
-  r: i32,
-  :mode: bool = True
+  l i32,
+  r i32,
+  :mode bool = True
 ) i32 = match mode {
   True = l + r,
   False = l * r};
@@ -19,7 +19,7 @@ const five: i32 = 1.twice() + 3;
 
 type bool = match True, False;
 
-fn maybe(:left?: bool, :right?: bool) i32 =
+fn maybe(:left? bool, :right? bool) i32 =
     match left? {
         True = 1,
         False = 0};
@@ -36,7 +36,7 @@ const large-fnptr = #IntArray.t.twice;
 "evil cast syntax"
 fn (i32) as pass = pass;
 
-fn (IntArray.t) [x: i32] i32 = pass;
+fn (IntArray.t) [x i32] i32 = pass;
 
 const example = IntArray.filled(:length 16, :value 1)[1];
 
@@ -47,12 +47,12 @@ sig BitNot = (
 
 sig BitOr = (
   type t;
-  fn (t) | (_: t) t;
+  fn (t) | (_ t) t;
 );
 
 module Nor(M: BitOr & BitNot) = (
     type t = M.t;
-    fn (t) |~ (other: t) t = (self | other).not();
+    fn (t) |~ (other t) t = (self | other).not();
 );
 
 const st: str = 'example!';
@@ -62,7 +62,7 @@ const pi: f64 = 3.141592f64;
 
 "it's THAT bad :("
 fn handle_exception(
-  inner: fn(label Error.t) i32
+  inner fn(label Error.t) i32
 ) IntResult.t =
   "handles the 'didnt throw' case"
   label ok IntResult.t {
@@ -92,24 +92,24 @@ extends Std;
 "and module-wide arguments and signature"
 module(type Item): (
   type t;
-  fn (t) [x: u32] Item;
+  fn (t) [x u32] Item;
 );
 
 type t = pass;
-fn (t) [x: u32] Item = pass;
+fn (t) [x u32] Item = pass;
 
 "mutable stuff (i actually forgot about set lol)"
-fn factorial(var x: u32): u32 = (
-  let var r = 1;
+fn factorial(var x u32) u32 = (
+  var r = 1;
 
   "maybe i should add if/else and while statements?"
-  while x > 2 do (
+  while x > 2 {
     set r = r * x;
     set x = x - 1
-  );
+  };
 
   r
 );
 
-fn sum(vals: [32]f32, to: @var f32) = pass;
-fn rw(dest: @var f32, from: @f32) = set @dest = @from;
+fn sum(vals [32]f32, to @var f32) = pass;
+fn rw(dest @var f32, from @f32) = set @dest = @from;

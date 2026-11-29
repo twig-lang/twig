@@ -198,6 +198,8 @@ pub enum Token {
     Defer,
     #[token(r"in")]
     In,
+    #[token("while")]
+    While,
 }
 
 impl std::fmt::Display for Token {
@@ -243,6 +245,7 @@ impl std::fmt::Display for Token {
             Self::Using => "using",
             Self::Defer => "defer",
             Self::In => "in",
+            Self::While => "while",
         })
     }
 }

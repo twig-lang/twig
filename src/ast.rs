@@ -34,6 +34,8 @@ pub enum Pattern {
 pub struct Case(pub Pattern, pub Box<Expression>);
 
 pub enum Expression {
+    InlineToplevel(Box<Toplevel>),
+
     // pass
     Pass,
 
@@ -104,6 +106,21 @@ pub enum Expression {
         before: Box<Self>,
         after: Box<Self>,
     },
+
+    // while cond { body }
+    While {
+        condition: Box<Self>,
+        body: Box<Self>,
+    },
+
+    // set lv = rv
+    Set {
+        left: Box<Self>,
+        right: Box<Self>,
+    },
+
+    // @ expr
+    Load(Box<Self>),
 }
 
 // name ty
@@ -136,7 +153,7 @@ pub enum Type {
 
     // @ [var] type
     Pointer {
-        mutable: bool,
+        is_mutable: bool,
         item: Box<Type>,
     },
 
@@ -194,12 +211,25 @@ pub struct MParameter {
     pub ty: MParameterType,
 }
 
-pub struct Parameter {
-    pub is_label: bool,
-    pub is_keyword: bool,
-    pub name: String,
-    pub ty: Type,
-    pub default: Option<Box<Expression>>,
+pub enum Parameter {
+    Positional {
+        is_mutable: bool,
+        name: String,
+        ty: Type,
+    },
+
+    Keyword {
+        is_mutable: bool,
+        name: String,
+        ty: Type,
+        default: Option<Box<Expression>>,
+    },
+
+    Label {
+        is_keyword: bool,
+        name: String,
+        ty: Type,
+    },
 }
 
 pub enum FunctionName {
@@ -248,7 +278,9 @@ pub enum Declaration {
         name: String,
         ty: Box<Type>,
     },
+
     Value {
+        is_mutable: bool,
         name: String,
         ty: Box<Type>,
     },
@@ -289,6 +321,7 @@ pub enum Toplevel {
     },
 
     Value {
+        is_mutable: bool,
         name: String,
         ty: Option<Box<Type>>,
         val: Box<Expression>,
