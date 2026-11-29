@@ -1,9 +1,6 @@
-mod ast;
-mod token;
+use text::{ast, grammar, token};
 
 use ariadne::{self};
-
-lalrpop_util::lalrpop_mod!(grammar);
 
 use std::fs::read_to_string;
 
