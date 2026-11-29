@@ -5,6 +5,7 @@
  *   for telling which is which, T for type and M for module
  */
 
+#[derive(Debug)]
 pub enum Path {
     // name
     Atom(String),
@@ -20,19 +21,23 @@ pub enum Path {
 */
 
 // [: label] value
+#[derive(Debug)]
 pub struct Argument {
     pub keyword: Option<String>,
     pub value: Box<Expression>,
 }
 
+#[derive(Debug)]
 pub enum Pattern {
     // <id>
     Name(String),
 }
 
 // pattern = expression
+#[derive(Debug)]
 pub struct Case(pub Pattern, pub Box<Expression>);
 
+#[derive(Debug)]
 pub enum Expression {
     InlineToplevel(Box<Toplevel>),
 
@@ -124,20 +129,24 @@ pub enum Expression {
 }
 
 // name ty
+#[derive(Debug)]
 pub struct TMember {
     pub name: String,
     pub ty: Box<Type>,
 }
 
+#[derive(Debug)]
 pub enum TPattern {
     Name(String),
 }
 
+#[derive(Debug)]
 pub struct AnonParameter {
     pub is_label: bool,
     pub ty: Type,
 }
 
+#[derive(Debug)]
 pub enum Type {
     // pass
     Pass,
@@ -172,17 +181,20 @@ pub enum Type {
 
 // <mexpr>
 // type <ty>
+#[derive(Debug)]
 pub enum MArgumentValue {
     M(MExpression),
     T(Type),
 }
 
 // [:label] value
+#[derive(Debug)]
 pub struct MArgument {
     pub label: Option<String>,
     pub value: Box<MArgumentValue>,
 }
 
+#[derive(Debug)]
 pub enum MExpression {
     Variable(Path),
     Mod(Vec<Toplevel>),
@@ -190,6 +202,7 @@ pub enum MExpression {
     Import(Path),
 }
 
+#[derive(Debug)]
 pub enum MType {
     Variable(Path),
     Call(Box<Self>, Vec<MArgument>),
@@ -200,17 +213,20 @@ pub enum MType {
     Sig(Vec<Declaration>),
 }
 
+#[derive(Debug)]
 pub enum MParameterType {
     Module(MType),
     Type,
 }
 
+#[derive(Debug)]
 pub struct MParameter {
     pub is_label: bool,
     pub name: String,
     pub ty: MParameterType,
 }
 
+#[derive(Debug)]
 pub enum Parameter {
     Positional {
         is_mutable: bool,
@@ -232,6 +248,7 @@ pub enum Parameter {
     },
 }
 
+#[derive(Debug)]
 pub enum FunctionName {
     // name(param...) : ret
     Function {
@@ -271,6 +288,7 @@ pub enum FunctionName {
     },
 }
 
+#[derive(Debug)]
 pub enum Declaration {
     AbstractType(String),
 
@@ -311,6 +329,7 @@ pub enum Declaration {
     Extends(Path),
 }
 
+#[derive(Debug)]
 pub enum Toplevel {
     Decl(Declaration),
 

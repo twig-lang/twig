@@ -42,7 +42,9 @@ fn main() -> std::io::Result<()> {
         }
     };
 
-    println!("{}", ast.len());
+    for tree in ast {
+        println!("{tree:#?}");
+    }
 
     Ok(())
 }
