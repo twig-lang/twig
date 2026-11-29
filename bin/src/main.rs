@@ -1,4 +1,4 @@
-use text::{ast, grammar, token};
+use text::{grammar, token};
 
 use ariadne::{self};
 
