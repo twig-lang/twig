@@ -1,3 +1,4 @@
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -148,10 +149,50 @@ struct Token {
   }
 };
 
+#define X_TOKENS(X)                                                            \
+  X(Token::Module, "module")                                                   \
+  X(Token::Sig, "sig")                                                         \
+  X(Token::Import, "import")                                                   \
+  X(Token::Type, "type")                                                       \
+  X(Token::Let, "let")                                                         \
+  X(Token::Mut, "mut")                                                         \
+  X(Token::Const, "const")                                                     \
+  X(Token::Match, "match")                                                     \
+  X(Token::Using, "using")                                                     \
+  X(Token::Set, "set")                                                         \
+  X(Token::Label, "label")                                                     \
+  X(Token::Break, "break")                                                     \
+  X(Token::As, "as")                                                           \
+  X(Token::Pass, "pass")                                                       \
+  X(Token::Fn, "fn")                                                           \
+  X(Token::Extends, "extends")                                                 \
+  X(Token::Self, "self")                                                       \
+  X(Token::Defer, "defer")                                                     \
+  X(Token::While, "while")                                                     \
+  X(Token::In, "in")                                                           \
+  X(Token::Sub, "sub")
+
+template <typename L, typename R> struct Pair {
+  L left;
+  R right;
+};
+
 struct UnknownCharacterExn {
   std::size_t at;
   char what;
 };
+
+constexpr auto fnv(std::size_t n, uint8_t const *b) -> std::uint64_t {
+  uint8_t const *bytes = b;
+  uint64_t state = 0xcbf29ce484222325ull;
+
+  for (size_t i = 0; i < n; i++) {
+    state ^= bytes[i];
+    state *= 0x00000100000001b3ull;
+  }
+
+  return state;
+}
 
 class Lexer {
 public:
@@ -178,9 +219,69 @@ public:
 
 private:
   void step() {
+    m_last = Token{};
+    m_last.start = get_position();
+
     if (*m_head == 0) {
       m_last.tag = Token::Eof;
-      m_last.start = m_last.end = get_position();
+      m_last.end = m_last.start;
+      return;
+    }
+
+    if (std::isspace(*m_head)) {
+      m_last.tag = Token::Whitespace;
+      m_last.start = get_position();
+
+      while (std::isspace(*m_head)) {
+        m_head++;
+      }
+
+      m_last.end = get_position();
+      return;
+    }
+
+    if (std::ispunct(*m_head)) {
+      switch (*m_head) {
+      case ';':
+        m_last.tag = Token::Semicolon;
+        break;
+      case '=':
+        m_last.tag = Token::Eq;
+        break;
+      default:
+        break;
+      }
+
+      if (m_last.tag != Token::Eof) {
+        m_head++;
+        m_last.end = get_position();
+        return;
+      }
+    }
+
+    if (std::isalpha(*m_head) or *m_head == '_') {
+      m_last.tag = Token::Identifier;
+      m_last.start = get_position();
+
+      while (std::isalnum(*m_head) or *m_head == '_') {
+        m_head++;
+      }
+
+      m_last.end = get_position();
+
+      auto hash = fnv(m_last.size(),
+                      reinterpret_cast<uint8_t const *>(m_text + m_last.start));
+
+#define F(T, S) {fnv(sizeof(S), reinterpret_cast<uint8_t const *>(S)), T},
+      Pair<uint64_t, Token::Tag> sel[] = {X_TOKENS(F)};
+#undef F
+
+      for (std::size_t i = 0; i < sizeof(sel) / sizeof(*sel); i++) {
+        if (hash == sel[i].left) {
+          m_last.tag = sel[i].right;
+        }
+      }
+
       return;
     }
 

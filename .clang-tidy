@@ -13,6 +13,9 @@ Checks:
   - modernize-*
   - -modernize-use-nodiscard
   - -bugprone-std-exception-baseclass
+  - -readability-uppercase-literal-suffix
+  - -modernize-use-default-member-init
+  - -performance-enum-size
 WarningsAsErrors: ''
 HeaderFileExtensions:
   - ''
