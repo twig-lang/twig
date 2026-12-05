@@ -114,11 +114,43 @@ pub enum Token {
     #[regex(r"[_\p{letter}][\w_-]*[!?#]?", |l| l.slice().to_string())]
     Identifier(String),
 
-    #[regex(r"[+\-@^=<>|&$%*/][+\-@^=<>|&$%*/.~!]*", operator_cb)]
-    BinaryOperator((String, usize)),
+    // #[regex(r"[+\-@^=<>|&$%*/][+\-@^=<>|&$%*/.~!]*", operator_cb)]
+    // BinaryOperator((String, usize)),
+    // #[regex(r"[#!~][+\-@^=<>|&$%*/.~!]*", priority = 1)]
+    // UnaryOperator,
+    #[token("+")]
+    Plus,
+    #[token("-")]
+    Dash,
+    #[token("*")]
+    Star,
+    #[token("/")]
+    Slash,
+    #[token("%")]
+    Modulo,
+    #[token("|")]
+    Pipe,
+    #[token("!=")]
+    NotEq,
+    #[token("<")]
+    Less,
+    #[token(">")]
+    Greater,
+    #[token("<=")]
+    Leq,
+    #[token(">=")]
+    Geq,
+    #[token("^")]
+    Xor,
+    #[token("&")]
+    And,
+    #[token("<<")]
+    Shl,
+    #[token(">>")]
+    Shr,
 
-    #[regex(r"[#!~][+\-@^=<>|&$%*/.~!]*", priority = 1)]
-    UnaryOperator,
+    #[token("!")]
+    Not,
 
     #[regex(r"\d+", int_cb)]
     Integer((u64, Option<IntegerHint>)),
@@ -206,8 +238,8 @@ impl std::fmt::Display for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::Identifier(text) => &text,
-            Self::BinaryOperator((n, _)) => return f.write_fmt(format_args!("operator({})", n)),
-            Self::UnaryOperator => "operator",
+            //Self::BinaryOperator((n, _)) => return f.write_fmt(format_args!("operator({})", n)),
+            //Self::UnaryOperator => "operator",
             Self::Integer((n, _)) => return f.write_fmt(format_args!("{n}")),
             Self::Float((n, _)) => return f.write_fmt(format_args!("{n}")),
             Self::Character(c) => return f.write_fmt(format_args!("`{c:?}`")),
@@ -246,6 +278,22 @@ impl std::fmt::Display for Token {
             Self::Defer => "defer",
             Self::In => "in",
             Self::While => "while",
+            Self::Plus => "+",
+            Self::Dash => "-",
+            Self::Star => "*",
+            Self::Slash => "/",
+            Self::Modulo => "%",
+            Self::Not => "!",
+            Self::Pipe => "|",
+            Self::NotEq => "!=",
+            Self::Less => "<",
+            Self::Greater => ">",
+            Self::Leq => "<=",
+            Self::Geq => ">=",
+            Self::Xor => "^",
+            Self::And => "&",
+            Self::Shl => "<<",
+            Self::Shr => ">>",
         })
     }
 }

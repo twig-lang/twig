@@ -38,6 +38,26 @@ pub enum Pattern {
 pub struct Case(pub Pattern, pub Box<Expression>);
 
 #[derive(Debug)]
+pub enum Operation {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    Or,
+    Neq,
+    Lt,
+    Gt,
+    Leq,
+    Geq,
+    Xor,
+    And,
+    Shl,
+    Shr,
+    Not,
+}
+
+#[derive(Debug)]
 pub enum Expression {
     InlineToplevel(Box<Toplevel>),
 
@@ -81,7 +101,7 @@ pub enum Expression {
 
     Binary {
         lhs: Box<Self>,
-        operator: String,
+        operator: Operation,
         rhs: Box<Self>,
     },
 
@@ -277,7 +297,7 @@ pub enum FunctionName {
     // (recv) binop (param)
     Binary {
         recv: Box<Type>,
-        name: String,
+        name: Operation,
         rhs: Parameter,
     },
 

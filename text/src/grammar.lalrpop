@@ -123,7 +123,7 @@ Prim: ast::Expression = {
   "pass" => ast::Expression::Pass,
 };
 
-Expr: ast::Expression = {
+Expr0: ast::Expression = {
   #[precedence(level="3")]
   "#" <Path> => ast::Expression::FunctionRef(<>),
 
@@ -136,8 +136,6 @@ Expr: ast::Expression = {
     recv: Box::new(l),
     member: r,
   },
-
-
 
   #[precedence(level="1")]
   #[assoc(side="left")]
@@ -154,7 +152,7 @@ Expr: ast::Expression = {
       index: Box::new(index)
     },
 
-  "label" <name: "id"> <ty: MaybeType> "{" <inner: ExprExt> "}" =>
+  "label" <name: "id"> <ty: MaybeType> "{" <inner: ParenExpr> "}" =>
     ast::Expression::Label {
       name,
       ty: Box::new(ty),
@@ -166,14 +164,6 @@ Expr: ast::Expression = {
       value: Box::new(value),
       cases
     },
-
-  #[precedence(level="2")]
-  #[assoc(side="left")]
-  <l: Expr> <op: "binop"> <r: Expr> => ast::Expression::Binary {
-    lhs:Box::new(l),
-    operator: op.0,
-    rhs:Box::new(r)
-  },
 
   "break" <label: "id"> "(" <value: MaybeExpr> ")" =>
     ast::Expression::Break {
@@ -192,14 +182,22 @@ Expr: ast::Expression = {
       left: Box::new(lv),
       right: Box::new(rv),
     },
-
 };
 
-ExprExt: ast::Expression = {
-  #[precedence(level="0")]
-  <Expr> => <>,
+Expr: ast::Expression = {
+  #[precedence(level="1")]
+  <Expr0> => <>,
 
+  #[precedence(level="1")]
+  #[assoc(side="left")]
+  <l: Expr> <op: "+"> <r: Expr> => ast::Expression::Binary {
+    operator: ast::Operation::Add,
+    lhs:Box::new(l),
+    rhs:Box::new(r)
+  },
+};
 
+Op: ast::Operation = {
 };
 
 FunctionName: ast::FunctionName = {
@@ -355,7 +353,7 @@ Top: ast::Toplevel = {
         child: Box::new(t)
     },
 
-  "fn" <name: FunctionName> <ty: MaybeType> "=" <val: ExprExt> ";" =>
+  "fn" <name: FunctionName> <ty: MaybeType> "=" <val: Expr> ";" =>
     ast::Toplevel::Function {
       name,
       ret: Box::new(ty),
@@ -408,7 +406,6 @@ extern {
         "]" => Token::RBrac,
         "(" => Token::LParen,
         ")" => Token::RParen,
-        "binop" => Token::BinaryOperator(<(String, usize)>),
         ":" => Token::Colon,
         "fn" => Token::Fn,
         "=" => Token::Equal,
@@ -438,5 +435,21 @@ extern {
         "while" => Token::While,
         "set" => Token::Set,
         "@" => Token::At,
+         "+"=>Token::Plus,
+            "-"=>Token::Dash,
+            "*"=>Token::Star,
+            "/"=>Token::Slash,
+            "%"=>Token::Modulo,
+            "!"=>Token::Not,
+            "|"=>Token::Pipe,
+            "!="=>Token::NotEq,
+            "<"=>Token::Less,
+            ">"=>Token::Greater,
+            "<="=>Token::Leq,
+            ">="=>Token::Geq,
+            "^"=>Token::Xor,
+            "&"=>Token::And,
+            "<<"=>Token::Shl,
+            ">>"=>Token::Shr,
     }
 }
