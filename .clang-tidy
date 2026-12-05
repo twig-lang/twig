@@ -11,6 +11,8 @@ Checks:
   - -readability-identifier-length
   - performance-*
   - modernize-*
+  - -modernize-use-nodiscard
+  - -bugprone-std-exception-baseclass
 WarningsAsErrors: ''
 HeaderFileExtensions:
   - ''
