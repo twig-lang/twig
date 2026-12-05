@@ -230,7 +230,6 @@ private:
 
     if (std::isspace(*m_head)) {
       m_last.tag = Token::Whitespace;
-      m_last.start = get_position();
 
       while (std::isspace(*m_head)) {
         m_head++;
@@ -259,9 +258,19 @@ private:
       }
     }
 
+    if (std::isdigit(*m_head)) {
+      m_last.tag = Token::Int;
+
+      while (std::isdigit(*m_head) or *m_head == '_') {
+        m_head++;
+      }
+
+      m_last.end = get_position();
+      return;
+    }
+
     if (std::isalpha(*m_head) or *m_head == '_') {
       m_last.tag = Token::Identifier;
-      m_last.start = get_position();
 
       while (std::isalnum(*m_head) or *m_head == '_') {
         m_head++;
@@ -276,9 +285,9 @@ private:
       Pair<uint64_t, Token::Tag> sel[] = {X_TOKENS(F)};
 #undef F
 
-      for (std::size_t i = 0; i < sizeof(sel) / sizeof(*sel); i++) {
-        if (hash == sel[i].left) {
-          m_last.tag = sel[i].right;
+      for (auto &i : sel) {
+        if (hash == i.left) {
+          m_last.tag = i.right;
         }
       }
 
