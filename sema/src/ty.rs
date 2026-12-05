@@ -8,3 +8,8 @@ pub enum InferType {
     Float(crate::uf::Item),
     Known(Type),
 }
+
+pub struct Context {
+    uf: crate::uf::Uf,
+    its: Vec<InferType>,
+}
