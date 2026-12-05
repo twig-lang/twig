@@ -40,6 +40,9 @@ fn main() -> std::io::Result<()> {
         }
     };
 
+    let mut ctx = sema::ir::Context::default();
+    let _ = sema::higher::pass(&mut ctx, &ast);
+
     for tree in ast {
         println!("{tree:#?}");
     }

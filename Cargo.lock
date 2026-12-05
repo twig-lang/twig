@@ -401,6 +401,9 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 [[package]]
 name = "sema"
 version = "0.1.0"
+dependencies = [
+ "text",
+]
 
 [[package]]
 name = "sha3"
@@ -467,7 +470,6 @@ dependencies = [
 name = "text"
 version = "0.1.0"
 dependencies = [
- "ariadne",
  "lalrpop",
  "lalrpop-util",
  "logos",

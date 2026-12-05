@@ -53,6 +53,7 @@ impl<T> Default for Block<T> {
 #[derive(Default)]
 pub struct Function<T> {
     pub parameters: Vec<T>,
+    pub ret: T,
     pub blocks: Vec<Block<T>>,
     pub entry: BlockRef,
 }
@@ -75,6 +76,23 @@ impl<T> Function<T> {
     }
 }
 
+#[derive(Default)]
 pub struct Module<T> {
     pub functions: Vec<Function<T>>,
+}
+
+impl<T> Module<T> {
+    // pub fn add_function(&mut self)->Ref
+}
+
+pub struct Context<T> {
+    pub modules: Vec<Module<T>>,
+}
+
+impl<T> Default for Context<T> {
+    fn default() -> Self {
+        Self {
+            modules: Default::default(),
+        }
+    }
 }
