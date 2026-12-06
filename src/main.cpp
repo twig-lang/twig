@@ -479,6 +479,33 @@ private:
   std::uint8_t m_flags;
 };
 
+struct Tree {
+  enum Tag {
+    Error,
+  } tag;
+
+  struct Child {
+    /* true if this contains a token, then start indexes into the tokens array,
+       if false it indexes into the trees array */
+    bool is_token : 1;
+    std::size_t index : 63;
+  };
+
+  std::size_t children_index;
+};
+
+struct Parser {
+  Lexer lexer;
+  Array<Token> tokens;
+  Array<Tree> trees;
+  Array<Array<Tree::Child>> children;
+  std::uint32_t fuel = 0;
+
+  Parser() = delete;
+  Parser(Lexer l) : lexer(l) {
+  }
+};
+
 auto main() -> int {
   auto file = File("thing.tl", FileOpenFlags::Read | FileOpenFlags::Text);
   auto textbuf = file.read_all();
