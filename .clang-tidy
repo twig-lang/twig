@@ -16,6 +16,7 @@ Checks:
   - -readability-uppercase-literal-suffix
   - -modernize-use-default-member-init
   - -performance-enum-size
+  - -readability-function-cognitive-complexity
 WarningsAsErrors: ''
 HeaderFileExtensions:
   - ''

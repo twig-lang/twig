@@ -80,6 +80,10 @@ public:
     m_capacity = newcap;
   }
 
+  auto operator[](std::size_t ix) -> T & {
+    return m_data[ix];
+  }
+
 private:
   std::size_t m_size = 0, m_capacity = 0;
   T *m_data = nullptr;
@@ -127,6 +131,7 @@ struct Token {
     Comma,      // ,
     Colon,      // :
     Semicolon,  // ;
+    Hash,       // #
     Module,     // module
     Sig,        // sig
     Import,     // import
@@ -252,14 +257,76 @@ private:
       return;
     }
 
+#define X_P1(X)                                                                \
+  X('=', Eq)                                                                   \
+  X(',', Comma)                                                                \
+  X('.', Dot)                                                                  \
+  X(':', Colon)                                                                \
+  X(';', Semicolon)                                                            \
+  X('(', LParen)                                                               \
+  X('[', LBrac)                                                                \
+  X('{', LCurl)                                                                \
+  X(')', RParen)                                                               \
+  X(']', RBrac)                                                                \
+  X('}', RCurl)                                                                \
+  X('+', Plus)                                                                 \
+  X('-', Dash)                                                                 \
+  X('*', Star)                                                                 \
+  X('/', Slash)                                                                \
+  X('&', And)                                                                  \
+  X('|', Or)                                                                   \
+  X('^', Xor)                                                                  \
+  X('#', Hash)
+
+#define X(C, T)                                                                \
+  case C:                                                                      \
+    m_last.tag = Token::T;                                                     \
+    break;
     if (std::ispunct(*m_head)) {
       switch (*m_head) {
-      case ';':
-        m_last.tag = Token::Semicolon;
+        X_P1(X)
+#undef X
+
+      case '!':
+        m_last.tag = Token::Not;
+
+        if (*(m_head + 1) == '=') {
+          m_head++;
+          m_last.tag = Token::Shl;
+        }
+
         break;
-      case '=':
-        m_last.tag = Token::Eq;
+
+      case '<':
+        m_last.tag = Token::Lt;
+
+        if (*(m_head + 1) == '<') {
+          m_head++;
+          m_last.tag = Token::Shl;
+        }
+
+        if (*(m_head + 1) == '=') {
+          m_head++;
+          m_last.tag = Token::Leq;
+        }
+
         break;
+
+      case '>':
+        m_last.tag = Token::Gt;
+
+        if (*(m_head + 1) == '>') {
+          m_head++;
+          m_last.tag = Token::Shr;
+        }
+
+        if (*(m_head + 1) == '=') {
+          m_head++;
+          m_last.tag = Token::Geq;
+        }
+
+        break;
+
       default:
         break;
       }
@@ -285,7 +352,11 @@ private:
     if (std::isalpha(*m_head) or *m_head == '_') {
       m_last.tag = Token::Identifier;
 
-      while (std::isalnum(*m_head) or *m_head == '_') {
+      while (std::isalnum(*m_head) or *m_head == '_' or *m_head == '-') {
+        m_head++;
+      }
+
+      if (*m_head == '#' or *m_head == '?' or *m_head == '!') {
         m_head++;
       }
 
@@ -294,7 +365,7 @@ private:
       auto hash = fnv(m_last.size(),
                       reinterpret_cast<uint8_t const *>(m_text + m_last.start));
 
-#define F(T, S) {fnv(sizeof(S), reinterpret_cast<uint8_t const *>(S)), T},
+#define F(T, S) {fnv(sizeof(S) - 1, reinterpret_cast<uint8_t const *>(S)), T},
       Pair<uint64_t, Token::Tag> sel[] = {X_TOKENS(F)};
 #undef F
 
