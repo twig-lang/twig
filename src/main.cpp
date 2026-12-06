@@ -1,4 +1,5 @@
 #include <cctype>
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -13,14 +14,18 @@ public:
   }
 
   void push(T x) {
-    resize_to(m_size + 1);
+    reserve(m_size + 1);
     m_data[m_size] = x;
     m_size++;
   }
 
   void push(std::size_t n, T *v) {
-    resize_to(m_size + n);
-    memcpy(m_data + m_size, v, n * sizeof(T));
+    reserve(m_size + n);
+
+    if (v) {
+      memcpy(m_data + m_size, v, n * sizeof(T));
+    }
+
     m_size += n;
   }
 
@@ -46,8 +51,11 @@ public:
     return m_capacity;
   }
 
-private:
-  void resize_to(std::size_t tgt) {
+  auto data() const -> T * {
+    return m_data;
+  }
+
+  void reserve(std::size_t tgt) {
     if (m_capacity > tgt) {
       return;
     }
@@ -62,12 +70,17 @@ private:
     }
 
     auto *newdata = new T[newcap]();
-    std::memcpy(newdata, m_data, m_capacity * sizeof(T));
-    delete[] m_data;
+
+    if (m_data != nullptr) {
+      std::memcpy(newdata, m_data, m_capacity * sizeof(T));
+      delete[] m_data;
+    }
+
     m_data = newdata;
     m_capacity = newcap;
   }
 
+private:
   std::size_t m_size = 0, m_capacity = 0;
   T *m_data = nullptr;
 };
@@ -311,8 +324,96 @@ private:
   char const *m_text, *m_head;
 };
 
+enum FileOpenFlags : std::uint8_t {
+  Read = 0x1,
+  Write = 0x2,
+  Text = 0x4,
+  Exclusive = 0x8,
+  Override = 0x10,
+};
+
+struct CError {
+  int err;
+};
+
+struct InvalidMode {};
+
+class File {
+public:
+  File() = delete;
+  File(char const *path, std::uint8_t flags) {
+    using ::FileOpenFlags;
+
+    char const *mode = "";
+
+    switch (flags) {
+    case Read:
+      mode = "rb";
+      break;
+    case Read | Text:
+      mode = "r";
+      break;
+    case Write:
+      mode = "wb";
+      break;
+    case Write | Text:
+      mode = "w";
+      break;
+    case Read | Write:
+      mode = "r+b";
+      break;
+    case Read | Write | Override:
+      mode = "w+b";
+      break;
+    case Read | Write | Override | Text:
+      mode = "w+";
+      break;
+    case Read | Write | Exclusive:
+      mode = "w+bx";
+      break;
+    case Read | Write | Exclusive | Text:
+      mode = "w+x";
+      break;
+    default:
+      throw InvalidMode{};
+    }
+
+    m_handle = fopen(path, mode);
+
+    if (m_handle == nullptr) {
+      throw CError{.err = errno};
+    }
+  }
+
+  ~File() {
+    fclose(m_handle);
+  }
+
+  auto read_all() -> Array<char> {
+    auto result = Array<char>();
+
+    fseek(m_handle, 0, SEEK_END);
+    auto size = ftell(m_handle);
+    result.reserve(size);
+    rewind(m_handle);
+
+    fread(result.data(), size, 1, m_handle);
+    result.push(size, nullptr);
+
+    return result;
+  }
+
+private:
+  FILE *m_handle;
+  std::uint8_t m_flags;
+};
+
 auto main() -> int {
-  auto const *text = "let pi = 3;";
+  auto file = File("thing.tl", FileOpenFlags::Read | FileOpenFlags::Text);
+  auto textbuf = file.read_all();
+  textbuf.push(0);
+
+  auto const *text = textbuf.data();
   auto lexer = Lexer(text);
 
   do {
