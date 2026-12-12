@@ -479,32 +479,47 @@ private:
   std::uint8_t m_flags;
 };
 
-struct Tree {
+constexpr std::size_t MAX_WORDS = 5;
+
+/* X(name in enum, name in Node::as, number of members, and name of each member)
+ */
+#define X_AST_NODE(X)                                                          \
+  X(Identifier, identifier, 1, (tag))                                          \
+  X(Add, add, 2, (left, right))
+
+class Ast {
+public:
+#define XAN_DEFTAG(E, _1, _2, _3) E,
   enum Tag {
-    Error,
-  } tag;
-
-  struct Child {
-    /* true if this contains a token, then start indexes into the tokens array,
-       if false it indexes into the trees array */
-    bool is_token : 1;
-    std::size_t index : 63;
+    X_AST_NODE(XAN_DEFTAG)
   };
+#undef XAN_DEFTAG
 
-  std::size_t children_index;
-};
+  struct Node {
+    Ast::Tag tag;
 
-struct Parser {
-  Lexer lexer;
-  Array<Token> tokens;
-  Array<Tree> trees;
-  Array<Array<Tree::Child>> children;
-  std::uint32_t fuel = 0;
+#define XAN_X1(V) std::size_t V
+#define XAN_X2(L, R) XAN_X1(L; XAN_X1(R))
+#define XAN_DEFUNION(E, M, N, Vs)                                              \
+  struct {                                                                     \
+    XAN_X##N Vs;                                                               \
+  } M;
+    union {
+      X_AST_NODE(XAN_DEFUNION)
+      std::size_t words[MAX_WORDS];
+    } as;
+  };
+#undef XAN_DEFUNION
 
-  Parser() = delete;
-  Parser(Lexer l) : lexer(l) {
+  auto get(std::size_t index) -> Node & {
+    return m_nodes[index];
   }
+
+private:
+  Array<Node> m_nodes;
 };
+
+static_assert(sizeof(Ast::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
 
 auto main() -> int {
   auto file = File("thing.tl", FileOpenFlags::Read | FileOpenFlags::Text);
