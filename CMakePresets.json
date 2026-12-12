@@ -12,8 +12,8 @@
             "generator": "Ninja",
 
             "cacheVariables": {
-              "CMAKE_BUILD_TYPE": "Debug",
-              "CMAKE_EXPORT_COMPILE_COMMANDS": true
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": true
             }
         },
 
@@ -21,10 +21,6 @@
             "name": "config.release",
             "inherits": "config.default",
             "cacheVariables": {
-                "OB_BUILD_TESTS": false,
-                "OB_BUILD_DOCS": false,
-                "OB_ENABLE_ASSERTS": false,
-                "OB_ENABLE_LOG": false,
                 "CMAKE_BUILD_TYPE": "Release"
             }
         },
@@ -94,7 +90,7 @@
         {
             "name": "debug-and-test",
             "steps": [
-            {
+                {
                     "type": "configure",
                     "name": "config.debug"
                 },
