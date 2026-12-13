@@ -19,7 +19,7 @@ public:
     m_size++;
   }
 
-  void push(std::size_t n, T *v) {
+  void push(std::size_t n, T const *v) {
     reserve(m_size + n);
 
     if (v) {
@@ -81,6 +81,10 @@ public:
   }
 
   auto operator[](std::size_t ix) -> T & {
+    return m_data[ix];
+  }
+
+  auto operator[](std::size_t ix) const -> T const & {
     return m_data[ix];
   }
 
@@ -475,11 +479,61 @@ public:
   }
 
 private:
-  FILE *m_handle;
+  std::FILE *m_handle;
   std::uint8_t m_flags;
 };
 
 constexpr std::size_t MAX_WORDS = 5;
+
+struct StringSlice {
+  std::size_t length;
+  std::uint8_t const *data;
+};
+
+class Interner {
+public:
+  using Symbol = std::size_t;
+
+  auto add(std::size_t len, std::uint8_t const *data) -> Symbol {
+    auto hash = fnv(len, data);
+
+    for (std::size_t i = 0; i < m_hashes.size(); i++) {
+      if (m_hashes[i] == hash) {
+        return i;
+      }
+    }
+
+    auto offset = m_data.size();
+    auto ix = m_hashes.size();
+
+    m_data.push(len, data);
+    m_hashes.push(hash);
+    m_slices.push(Ref{
+        .length = len,
+        .offset = offset,
+    });
+
+    return ix;
+  }
+
+  auto slice(Symbol sym) const -> StringSlice {
+    auto s = StringSlice{};
+    auto r = m_slices[sym];
+
+    s.length = r.length;
+    s.data = m_data.data() + r.offset;
+    return s;
+  }
+
+private:
+  struct Ref {
+    std::size_t length, offset;
+  };
+
+  Array<std::uint8_t> m_data;
+  Array<Ref> m_slices;
+  Array<std::uint64_t> m_hashes;
+};
 
 /* X(name in enum, name in Node::as, number of members, and name of each member)
  */
@@ -511,12 +565,8 @@ public:
   };
 #undef XAN_DEFUNION
 
-  auto get(std::size_t index) -> Node & {
-    return m_nodes[index];
-  }
-
-private:
-  Array<Node> m_nodes;
+  Array<Node> nodes;
+  Interner interner;
 };
 
 static_assert(sizeof(Ast::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
