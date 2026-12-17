@@ -224,6 +224,18 @@ public:
 
   auto next() -> Token::Tag {
     step();
+
+    if (skip_whitespace) {
+      while (m_last.tag == Token::Whitespace or m_last.tag == Token::Comment) {
+        step();
+      }
+    }
+
+    if (reporting) {
+      std::printf("got: %d (%.*s)\n", m_last.tag,
+                  static_cast<int>(m_last.size()), m_text + m_last.start);
+    }
+
     return m_last.tag;
   }
 
@@ -238,6 +250,12 @@ public:
   auto last() const -> Token const & {
     return m_last;
   }
+
+  auto data() const -> char const * {
+    return m_text;
+  }
+
+  bool skip_whitespace = false, reporting = false;
 
 private:
   void step() {
@@ -483,8 +501,6 @@ private:
   std::uint8_t m_flags;
 };
 
-constexpr std::size_t MAX_WORDS = 5;
-
 struct StringSlice {
   std::size_t length;
   std::uint8_t const *data;
@@ -541,16 +557,20 @@ private:
   X(Identifier, identifier, 1, (tag))                                          \
   X(Add, add, 2, (left, right))
 
-class Ast {
-public:
-#define XAN_DEFTAG(E, _1, _2, _3) E,
-  enum Tag {
-    X_AST_NODE(XAN_DEFTAG)
-  };
-#undef XAN_DEFTAG
+struct UnexpectedTokenExn {
+  std::size_t position;
+  Token::Tag expected, got;
+};
 
+constexpr std::size_t MAX_WORDS = 2;
+
+struct Parser {
   struct Node {
-    Ast::Tag tag;
+    enum Tag {
+#define XAN_DEFTAG(E, _1, _2, _3) E,
+      X_AST_NODE(XAN_DEFTAG)
+#undef XAN_DEFTAG
+    } tag;
 
 #define XAN_X1(V) std::size_t V
 #define XAN_X2(L, R) XAN_X1(L; XAN_X1(R))
@@ -564,12 +584,72 @@ public:
     } as;
   };
 #undef XAN_DEFUNION
+#undef XAN_X2
+#undef XAN_X1
 
+  Parser() = delete;
+  Parser(Lexer &lx) : lexer(lx) {
+    lexer.next();
+  }
+
+  auto add_node(Parser::Node n) -> std::size_t {
+    auto ix = nodes.size();
+    nodes.push(n);
+    return ix;
+  }
+
+  auto intern_this() -> Interner::Symbol {
+    return interner.add(lexer.last().size(),
+                        reinterpret_cast<std::uint8_t const *>(
+                            lexer.data() + lexer.last().start));
+  }
+
+  auto check(Token::Tag tag) const -> bool {
+    return lexer.last().tag == tag;
+  }
+
+  auto match(Token::Tag tag) -> bool {
+    if (check(tag)) {
+      lexer.next();
+      return true;
+    }
+
+    return false;
+  }
+
+  void expect(Token::Tag tag) {
+    if (not match(tag)) {
+      throw UnexpectedTokenExn{
+          .position = lexer.get_position(),
+          .expected = tag,
+          .got = lexer.last().tag,
+      };
+    }
+  }
+
+  Lexer &lexer;
   Array<Node> nodes;
   Interner interner;
 };
 
-static_assert(sizeof(Ast::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
+static_assert(sizeof(Parser::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
+
+namespace parse {
+#define RULE(n) auto n(Parser &p)
+
+RULE(toplevel) {
+  if (p.match(Token::Fn)) {
+    std::puts("in a function!!!");
+  }
+}
+
+RULE(main) {
+  toplevel(p);
+  (void)p;
+}
+
+#undef RULE
+} // namespace parse
 
 auto main() -> int {
   auto file = File("thing.tl", FileOpenFlags::Read | FileOpenFlags::Text);
@@ -578,18 +658,24 @@ auto main() -> int {
 
   auto const *text = textbuf.data();
   auto lexer = Lexer(text);
+  lexer.skip_whitespace = true;
+  lexer.reporting = true;
 
+  auto parser = Parser(lexer);
+  parse::main(parser);
+
+  /*
   do {
     try {
-      lexer.next();
       std::printf("got: %d (%.*s)\n", lexer.last().tag,
                   static_cast<int>(lexer.last().size()),
                   text + lexer.last().start);
+      lexer.next();
     } catch (UnknownCharacterExn exn) {
       std::printf("unknown character at %zu: %02x (`%c`)\n", exn.at, exn.what,
                   exn.what);
     }
-  } while (lexer.last().tag != Token::Eof);
+  } while (lexer.last().tag != Token::Eof);*/
 
   return 0;
 }
