@@ -561,14 +561,18 @@ private:
   X(ExprIdentifier, exp_identifier, 1, (i_name))                               \
   X(ExprAdd, exp_add, 2, (n_left, n_right))                                    \
   X(Span, span, 2, (offset, length))                                           \
-  X(WFile, w_file, 1, (s_span))                                                \
+  X(WFile, w_file, 1, (n_span))                                                \
   X(WExpression, w_expression, 1, (n_inner))                                   \
   X(WParameter, w_parameter, 1, (n_inner))                                     \
   X(ParamPositional, param_positional, 2, (i_name, n_type))                    \
-  X(WType, w_type, 1, (inner))                                                 \
+  X(ParameterList, param_list, 1, (n_span))                                    \
+  X(WType, w_type, 1, (n_inner))                                               \
   X(TyNamed, ty_named, 1, (i_name))                                            \
   X(WToplevel, w_toplevel, 1, (n_inner))                                       \
-  X(TopFn, top_fn, 4, (i_name, n_parameters, n_return, n_value))
+  X(TopFn, top_fn, 4, (i_name, n_parameters, n_return, n_value))               \
+  X(ExprPass, expr_pass, 0, ())                                                \
+  X(TyPass, ty_pass, 0, ())                                                    \
+  X(ExprInteger, _expr_integer, 0, ())
 
 struct UnexpectedTokenExn {
   std::size_t position;
@@ -589,6 +593,7 @@ struct Parser {
 #undef XAN_DEFTAG
     } tag;
 
+#define XAN_X0()
 #define XAN_X1(V) std::size_t V
 #define XAN_X2(L, R) XAN_X1(L; XAN_X1(R))
 #define XAN_X3(L, M, R) XAN_X1(L; XAN_X2(M, R))
@@ -598,6 +603,9 @@ struct Parser {
     XAN_X##N Vs;                                                               \
   } M;
     union {
+      uint64_t integer;
+      double floating;
+
       X_AST_NODE(XAN_DEFUNION)
       std::size_t words[MAX_WORDS];
     } as;
@@ -681,7 +689,7 @@ struct Parser {
     lexer.next();
   }
 
-  auto create_span(Array<NodeRef> const &items) -> SpanRef {
+  auto create_span(Array<NodeRef> const &items) -> NodeRef {
     auto offset = span_data.size();
     span_data.push(items.size(), items.data());
 
@@ -707,32 +715,139 @@ struct Parser {
 static_assert(sizeof(Parser::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
 
 namespace parse {
+#define TRACE std::printf("trace: %s\n", __func__)
 #define RULE(n) auto n(Parser &p)
 
 RULE(identifier)->Interner::Symbol {
+  TRACE;
+
   auto sym = p.intern_this();
   p.expect(Token::Identifier);
   return sym;
 }
 
+RULE(type_inner)->NodeRef {
+  TRACE;
+
+  if (p.check(Token::Identifier)) {
+    auto name = identifier(p);
+    return p.add_node(Parser::Node{.tag = Parser::Node::TyNamed,
+                                   .as{.ty_named{.i_name = name}}});
+  }
+
+  p.EXPECT(Token::Identifier);
+  return -1;
+}
+
+RULE(type)->NodeRef {
+  TRACE;
+
+  auto inner = type_inner(p);
+
+  return p.add_node(
+      Parser::Node{.tag = Parser::Node::WType, .as{.w_type{.n_inner = inner}}});
+}
+
+RULE(parameter)->NodeRef {
+  TRACE;
+
+  auto name = identifier(p);
+  auto ty = type(p);
+
+  return p.add_node(Parser::Node{
+      .tag = Parser::Node::ParamPositional,
+      .as{
+          .param_positional =
+              {
+                  .i_name = name,
+                  .n_type = ty,
+              },
+      },
+  });
+}
+
 RULE(parameter_list)->NodeRef {
-  return 0;
+  TRACE;
+
+  auto params = Array<NodeRef>();
+  p.expect(Token::LParen);
+
+  if (not p.check(Token::RParen)) {
+    auto param = parameter(p);
+    params.push(param);
+
+    while (p.match(Token::Comma)) {
+      param = parameter(p);
+      params.push(param);
+    }
+  }
+
+  p.expect(Token::RParen);
+
+  auto span = p.create_span(params);
+  return p.add_node(Parser::Node{.tag = Parser::Node::ParameterList,
+                                 .as{.param_list{.n_span = span}}});
+}
+
+RULE(expr_inner)->NodeRef {
+  TRACE;
+
+  if (p.match(Token::Pass)) {
+    return p.add_node(Parser::Node{.tag = Parser::Node::ExprPass});
+  }
+
+  if (p.check(Token::Int)) {
+    auto value = p.lexer.last().extra.integer;
+    p.lexer.next();
+
+    return p.add_node(
+        Parser::Node{.tag = Parser::Node::ExprInteger, .as{.integer = value}});
+  }
+
+  p.EXPECT(Token::Pass, Token::Int);
+  return -1;
 }
 
 RULE(expr)->NodeRef {
-  return 0;
+  TRACE;
+
+  auto inner = expr_inner(p);
+
+  return p.add_node(Parser::Node{.tag = Parser::Node::WExpression,
+                                 .as{.w_expression{.n_inner = inner}}});
+}
+
+auto instantiate_pass(Parser &p) -> NodeRef {
+  return p.add_node(Parser::Node{.tag = Parser::Node::TyPass});
 }
 
 RULE(fn)->NodeRef {
-  std::puts("in a function!!!");
+  TRACE;
+
   auto name = identifier(p);
 
-  parameter_list(p);
-  // uhhh
+  auto params = parameter_list(p);
+
+  NodeRef type = 0;
+
+  if (not p.check(Token::Eq)) {
+    type = parse::type(p);
+  } else {
+    type = instantiate_pass(p);
+  }
+
+  p.expect(Token::Eq);
+
+  auto value = expr(p);
+
+  p.expect(Token::Semicolon);
+
   return 0;
 }
 
 RULE(toplevel)->NodeRef {
+  TRACE;
+
   if (p.match(Token::Fn)) {
     auto ref = fn(p);
     return ref;
@@ -743,6 +858,8 @@ RULE(toplevel)->NodeRef {
 }
 
 RULE(main)->NodeRef {
+  TRACE;
+
   auto tops = Array<NodeRef>();
 
   while (not p.check(Token::Eof)) {
@@ -755,7 +872,7 @@ RULE(main)->NodeRef {
       .tag = Parser::Node::WFile,
       .as{
           .w_file{
-              .s_span = span,
+              .n_span = span,
           },
       },
   });

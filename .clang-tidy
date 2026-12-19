@@ -18,6 +18,7 @@ Checks:
   - -performance-enum-size
   - -readability-function-cognitive-complexity
   - -modernize-avoid-c-arrays
+  - -readability-trailing-comma
 WarningsAsErrors: ''
 HeaderFileExtensions:
   - ''
