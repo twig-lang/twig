@@ -95,70 +95,74 @@ private:
 
 using ByteArray = Array<std::uint8_t>;
 
+#define X_TOKEN(X)                                                             \
+  X(Eof, "<eof>")                                                              \
+  X(Whitespace, "<ws>")                                                        \
+  X(Error, "<err>")                                                            \
+  X(Identifier, "<id>")                                                        \
+  X(Comment, "<comment>")                                                      \
+  X(String, "<str>")                                                           \
+  X(Char, "<chr>")                                                             \
+  X(Int, "<int>")                                                              \
+  X(Float, "<float>")                                                          \
+  X(Plus, "+")                                                                 \
+  X(Dash, "-")                                                                 \
+  X(Star, "*")                                                                 \
+  X(Slash, "/")                                                                \
+  X(Lt, "<")                                                                   \
+  X(Gt, ">")                                                                   \
+  X(Leq, "<=")                                                                 \
+  X(Geq, ">")                                                                  \
+  X(Neq, "!=")                                                                 \
+  X(Eq, "=")                                                                   \
+  X(Shl, "<<")                                                                 \
+  X(Shr, ">>")                                                                 \
+  X(And, "&")                                                                  \
+  X(Or, "|")                                                                   \
+  X(Xor, "^")                                                                  \
+  X(Not, "!")                                                                  \
+  X(LParen, "(")                                                               \
+  X(RParen, ")")                                                               \
+  X(LBrac, "[")                                                                \
+  X(RBrac, "]")                                                                \
+  X(LCurl, "{")                                                                \
+  X(RCurl, "}")                                                                \
+  X(Dot, ".")                                                                  \
+  X(Comma, ",")                                                                \
+  X(Colon, ":")                                                                \
+  X(Semicolon, ";")                                                            \
+  X(Hash, "#")                                                                 \
+  X(Module, "module")                                                          \
+  X(Sig, "sig")                                                                \
+  X(Import, "import")                                                          \
+  X(Type, "type")                                                              \
+  X(Let, "let")                                                                \
+  X(Mut, "mut")                                                                \
+  X(Const, "const")                                                            \
+  X(Match, "match")                                                            \
+  X(Using, "using")                                                            \
+  X(Set, "set")                                                                \
+  X(Label, "label")                                                            \
+  X(Break, "break")                                                            \
+  X(As, "as")                                                                  \
+  X(Pass, "pass")                                                              \
+  X(Fn, "fn")                                                                  \
+  X(Extends, "extends")                                                        \
+  X(Self, "self")                                                              \
+  X(Defer, "defer")                                                            \
+  X(While, "while")                                                            \
+  X(In, "in")                                                                  \
+  X(Sub, "sub")
+
 struct Token {
   Token() : tag(Eof), start(0), end(0) {
   }
 
+#define X_TOKEN_DEF(E, _S) E,
   enum Tag {
-    Eof,        // <eof>
-    Whitespace, // <ws>
-    Error,      // <err>
-    Identifier, // <id>
-    Comment,    // <comment>
-    String,     // <str>
-    Char,       // <chr>
-    Int,        // <int>
-    Float,      // <float>
-    Plus,       // +
-    Dash,       // -
-    Star,       // *
-    Slash,      // /
-    Lt,         // <
-    Gt,         // >
-    Leq,        // <=
-    Geq,        // >
-    Neq,        // !=
-    Eq,         // =
-    Shl,        // <<
-    Shr,        // >>
-    And,        // &
-    Or,         // |
-    Xor,        // ^
-    Not,        // !
-    LParen,     // (
-    RParen,     // )
-    LBrac,      // [
-    RBrac,      // ]
-    LCurl,      // {
-    RCurl,      // }
-    Dot,        // .
-    Comma,      // ,
-    Colon,      // :
-    Semicolon,  // ;
-    Hash,       // #
-    Module,     // module
-    Sig,        // sig
-    Import,     // import
-    Type,       // type
-    Let,        // let
-    Mut,        // mut
-    Const,      // const
-    Match,      // match
-    Using,      // using
-    Set,        // set
-    Label,      // label
-    Break,      // break
-    As,         // as
-    Pass,       // pass
-    Fn,         // fn
-    Extends,    // extends
-    Self,       // self
-    Defer,      // defer
-    While,      // while
-    In,         // in
-    Sub,        // sub
+    X_TOKEN(X_TOKEN_DEF)
   } tag;
-
+#undef X_TOKEN_DEF
   union {
     uint64_t integer;
     double floating;
@@ -554,15 +558,28 @@ private:
 /* X(name in enum, name in Node::as, number of members, and name of each member)
  */
 #define X_AST_NODE(X)                                                          \
-  X(Identifier, identifier, 1, (tag))                                          \
-  X(Add, add, 2, (left, right))
+  X(ExprIdentifier, exp_identifier, 1, (i_name))                               \
+  X(ExprAdd, exp_add, 2, (n_left, n_right))                                    \
+  X(Span, span, 2, (offset, length))                                           \
+  X(WFile, w_file, 1, (s_span))                                                \
+  X(WExpression, w_expression, 1, (n_inner))                                   \
+  X(WParameter, w_parameter, 1, (n_inner))                                     \
+  X(ParamPositional, param_positional, 2, (i_name, n_type))                    \
+  X(WType, w_type, 1, (inner))                                                 \
+  X(TyNamed, ty_named, 1, (i_name))                                            \
+  X(WToplevel, w_toplevel, 1, (n_inner))                                       \
+  X(TopFn, top_fn, 4, (i_name, n_parameters, n_return, n_value))
 
 struct UnexpectedTokenExn {
   std::size_t position;
   Token::Tag expected, got;
+  Token::Tag const *choices;
 };
 
-constexpr std::size_t MAX_WORDS = 2;
+constexpr std::size_t MAX_WORDS = 4;
+
+using NodeRef = std::size_t;
+using SpanRef = std::size_t;
 
 struct Parser {
   struct Node {
@@ -574,6 +591,8 @@ struct Parser {
 
 #define XAN_X1(V) std::size_t V
 #define XAN_X2(L, R) XAN_X1(L; XAN_X1(R))
+#define XAN_X3(L, M, R) XAN_X1(L; XAN_X2(M, R))
+#define XAN_X4(A, B, C, D) XAN_X1(A; XAN_X3(B, C, D))
 #define XAN_DEFUNION(E, M, N, Vs)                                              \
   struct {                                                                     \
     XAN_X##N Vs;                                                               \
@@ -592,7 +611,7 @@ struct Parser {
     lexer.next();
   }
 
-  auto add_node(Parser::Node n) -> std::size_t {
+  auto add_node(Parser::Node n) -> NodeRef {
     auto ix = nodes.size();
     nodes.push(n);
     return ix;
@@ -617,30 +636,102 @@ struct Parser {
     return false;
   }
 
-  void expect(Token::Tag tag) {
-    if (not match(tag)) {
+  void must(Token::Tag tag) const {
+    if (not check(tag)) {
       throw UnexpectedTokenExn{
           .position = lexer.get_position(),
           .expected = tag,
           .got = lexer.last().tag,
+          .choices = nullptr,
       };
     }
   }
 
+  void must(Token::Tag const *tags) const {
+    auto matched = false;
+
+    for (auto i = 0; not matched and tags[i] != Token::Eof; i++) {
+      matched = lexer.last().tag == tags[i];
+    }
+
+    if (not matched) {
+      throw UnexpectedTokenExn{
+          .position = lexer.get_position(),
+          .got = lexer.last().tag,
+          .choices = tags,
+      };
+    }
+  }
+
+  void expect(Token::Tag tag) {
+    must(tag);
+    lexer.next();
+  }
+
+  void expect(Token::Tag const *tag) {
+    must(tag);
+    lexer.next();
+  }
+
+  auto create_span(Array<NodeRef> const &items) -> SpanRef {
+    auto offset = span_data.size();
+    span_data.push(items.size(), items.data());
+
+    return add_node(Parser::Node{
+        .tag = Parser::Node::Span,
+        .as{
+            .span{
+                .offset = offset,
+                .length = items.size(),
+            },
+        },
+    });
+  }
+
   Lexer &lexer;
   Array<Node> nodes;
+  Array<NodeRef> span_data;
   Interner interner;
 };
+
+#define EXPECT(...) expect((Token::Tag const[]){__VA_ARGS__, Token::Eof})
 
 static_assert(sizeof(Parser::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
 
 namespace parse {
 #define RULE(n) auto n(Parser &p)
 
-RULE(toplevel) {
+RULE(identifier)->Interner::Symbol {
+  auto sym = p.intern_this();
+  p.expect(Token::Identifier);
+  return sym;
+}
+
+RULE(parameter_list)->NodeRef {
+  return 0;
+}
+
+RULE(expr)->NodeRef {
+  return 0;
+}
+
+RULE(fn)->NodeRef {
+  std::puts("in a function!!!");
+  auto name = identifier(p);
+
+  parameter_list(p);
+  // uhhh
+  return 0;
+}
+
+RULE(toplevel)->NodeRef {
   if (p.match(Token::Fn)) {
-    std::puts("in a function!!!");
+    auto ref = fn(p);
+    return ref;
   }
+
+  p.EXPECT(Token::Fn);
+  return -1;
 }
 
 RULE(main) {
@@ -650,6 +741,14 @@ RULE(main) {
 
 #undef RULE
 } // namespace parse
+
+constexpr auto tag_to_string(Token::Tag tag) -> char const * {
+#define X_T2S(E, S)                                                            \
+  case Token::E:                                                               \
+    return S;
+  switch (tag) { X_TOKEN(X_T2S) }
+#undef X_T2S
+}
 
 auto main() -> int {
   auto file = File("thing.tl", FileOpenFlags::Read | FileOpenFlags::Text);
@@ -662,7 +761,25 @@ auto main() -> int {
   lexer.reporting = true;
 
   auto parser = Parser(lexer);
-  parse::main(parser);
+
+  try {
+    parse::main(parser);
+  } catch (UnexpectedTokenExn const &exn) {
+    char const *got = tag_to_string(exn.got);
+
+    if (exn.choices != nullptr) {
+      std::printf("at offset %zu, expected one of ", exn.position);
+      for (auto i = 0; exn.choices[i] != Token::Eof; i++) {
+        char const *exp = tag_to_string(exn.choices[i]);
+        std::printf("%s, ", exp);
+      }
+      std::printf("got %s\n", got);
+    } else {
+      char const *exp = tag_to_string(exn.expected);
+      std::printf("at offset %zu, expected %s, got %s\n", exn.position, exp,
+                  got);
+    }
+  };
 
   /*
   do {
