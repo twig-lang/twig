@@ -648,17 +648,25 @@ struct Parser {
   }
 
   void must(Token::Tag const *tags) const {
+    auto size = 0;
+
     auto matched = false;
 
     for (auto i = 0; not matched and tags[i] != Token::Eof; i++) {
+      size++;
       matched = lexer.last().tag == tags[i];
     }
+
+    size++;
+
+    auto *choices = new Token::Tag[size];
+    std::memcpy(choices, tags, size * sizeof(*tags));
 
     if (not matched) {
       throw UnexpectedTokenExn{
           .position = lexer.get_position(),
           .got = lexer.last().tag,
-          .choices = tags,
+          .choices = choices,
       };
     }
   }
@@ -734,9 +742,23 @@ RULE(toplevel)->NodeRef {
   return -1;
 }
 
-RULE(main) {
-  toplevel(p);
-  (void)p;
+RULE(main)->NodeRef {
+  auto tops = Array<NodeRef>();
+
+  while (not p.check(Token::Eof)) {
+    auto node = toplevel(p);
+    tops.push(node);
+  }
+
+  auto span = p.create_span(tops);
+  return p.add_node(Parser::Node{
+      .tag = Parser::Node::WFile,
+      .as{
+          .w_file{
+              .s_span = span,
+          },
+      },
+  });
 }
 
 #undef RULE
@@ -746,7 +768,11 @@ constexpr auto tag_to_string(Token::Tag tag) -> char const * {
 #define X_T2S(E, S)                                                            \
   case Token::E:                                                               \
     return S;
-  switch (tag) { X_TOKEN(X_T2S) }
+  switch (tag) {
+    X_TOKEN(X_T2S);
+  default:
+    return "???";
+  }
 #undef X_T2S
 }
 
@@ -774,6 +800,7 @@ auto main() -> int {
         std::printf("%s, ", exp);
       }
       std::printf("got %s\n", got);
+      delete[] exn.choices;
     } else {
       char const *exp = tag_to_string(exn.expected);
       std::printf("at offset %zu, expected %s, got %s\n", exn.position, exp,
