@@ -510,16 +510,23 @@ struct StringSlice {
   std::uint8_t const *data;
 };
 
+struct Parser;
+void pretty_print(Parser const &p, std::size_t node, unsigned indent);
+
+struct Symbol {
+  std::size_t inner;
+
+  void pp(Parser const &p, unsigned indent);
+};
+
 class Interner {
 public:
-  using Symbol = std::size_t;
-
   auto add(std::size_t len, std::uint8_t const *data) -> Symbol {
     auto hash = fnv(len, data);
 
     for (std::size_t i = 0; i < m_hashes.size(); i++) {
       if (m_hashes[i] == hash) {
-        return i;
+        return Symbol(i);
       }
     }
 
@@ -533,12 +540,12 @@ public:
         .offset = offset,
     });
 
-    return ix;
+    return Symbol(ix);
   }
 
   auto slice(Symbol sym) const -> StringSlice {
     auto s = StringSlice{};
-    auto r = m_slices[sym];
+    auto r = m_slices[sym.inner];
 
     s.length = r.length;
     s.data = m_data.data() + r.offset;
@@ -555,24 +562,28 @@ private:
   Array<std::uint64_t> m_hashes;
 };
 
+#define S(n) Symbol n
+#define N(n) NodeRef n
+#define Z(n) std::size_t n
+
 /* X(name in enum, name in Node::as, number of members, and name of each member)
  */
 #define X_AST_NODE(X)                                                          \
-  X(ExprIdentifier, exp_identifier, 1, (i_name))                               \
-  X(ExprAdd, exp_add, 2, (n_left, n_right))                                    \
-  X(Span, span, 2, (offset, length))                                           \
-  X(WFile, w_file, 1, (n_span))                                                \
-  X(WExpression, w_expression, 1, (n_inner))                                   \
-  X(WParameter, w_parameter, 1, (n_inner))                                     \
-  X(ParamPositional, param_positional, 2, (i_name, n_type))                    \
-  X(ParameterList, param_list, 1, (n_span))                                    \
-  X(WType, w_type, 1, (n_inner))                                               \
-  X(TyNamed, ty_named, 1, (i_name))                                            \
-  X(WToplevel, w_toplevel, 1, (n_inner))                                       \
-  X(TopFn, top_fn, 4, (i_name, n_parameters, n_return, n_value))               \
-  X(ExprPass, expr_pass, 0, ())                                                \
-  X(TyPass, ty_pass, 0, ())                                                    \
-  X(ExprInteger, _expr_integer, 0, ())
+  X(ExprIdentifier, exp_identifier, 1, S(i_name))                              \
+  X(ExprAdd, exp_add, 2, N(n_left), N(n_right))                                \
+  X(Span, span, 2, Z(offset), Z(length))                                       \
+  X(WFile, w_file, 1, N(n_span))                                               \
+  X(WExpression, w_expression, 1, N(n_inner))                                  \
+  X(WParameter, w_parameter, 1, N(n_inner))                                    \
+  X(ParamPositional, param_positional, 2, S(i_name), N(n_type))                \
+  X(ParameterList, param_list, 1, N(n_span))                                   \
+  X(WType, w_type, 1, N(n_inner))                                              \
+  X(TyNamed, ty_named, 1, S(i_name))                                           \
+  X(WToplevel, w_toplevel, 1, N(n_inner))                                      \
+  X(TopFn, top_fn, 4, S(i_name), N(n_parameters), N(n_return), N(n_value))     \
+  X(ExprPass, expr_pass, 0)                                                    \
+  X(TyPass, ty_pass, 0)                                                        \
+  X(ExprInteger, _expr_integer, 0)
 
 struct UnexpectedTokenExn {
   std::size_t position;
@@ -582,25 +593,34 @@ struct UnexpectedTokenExn {
 
 constexpr std::size_t MAX_WORDS = 4;
 
-using NodeRef = std::size_t;
-using SpanRef = std::size_t;
+struct NodeRef {
+  std::size_t inner;
+
+  void pp(Parser const &p, unsigned indent);
+};
+
+struct SpanRef {
+  std::size_t inner;
+
+  void pp(Parser const &p, unsigned indent);
+};
 
 struct Parser {
   struct Node {
     enum Tag {
-#define XAN_DEFTAG(E, _1, _2, _3) E,
+#define XAN_DEFTAG(E, _1, _2, ...) E,
       X_AST_NODE(XAN_DEFTAG)
 #undef XAN_DEFTAG
     } tag;
 
 #define XAN_X0()
-#define XAN_X1(V) std::size_t V
+#define XAN_X1(V) V
 #define XAN_X2(L, R) XAN_X1(L; XAN_X1(R))
 #define XAN_X3(L, M, R) XAN_X1(L; XAN_X2(M, R))
 #define XAN_X4(A, B, C, D) XAN_X1(A; XAN_X3(B, C, D))
-#define XAN_DEFUNION(E, M, N, Vs)                                              \
+#define XAN_DEFUNION(E, M, N, ...)                                             \
   struct {                                                                     \
-    XAN_X##N Vs;                                                               \
+    XAN_X##N(__VA_ARGS__);                                                     \
   } M;
     union {
       uint64_t integer;
@@ -610,9 +630,6 @@ struct Parser {
       std::size_t words[MAX_WORDS];
     } as;
   };
-#undef XAN_DEFUNION
-#undef XAN_X2
-#undef XAN_X1
 
   Parser() = delete;
   Parser(Lexer &lx) : lexer(lx) {
@@ -622,10 +639,10 @@ struct Parser {
   auto add_node(Parser::Node n) -> NodeRef {
     auto ix = nodes.size();
     nodes.push(n);
-    return ix;
+    return NodeRef(ix);
   }
 
-  auto intern_this() -> Interner::Symbol {
+  auto intern_this() -> Symbol {
     return interner.add(lexer.last().size(),
                         reinterpret_cast<std::uint8_t const *>(
                             lexer.data() + lexer.last().start));
@@ -722,7 +739,7 @@ constexpr bool ALLOW_TRACE = false;
 namespace parse {
 #define RULE(n) auto n(Parser &p)
 
-RULE(identifier)->Interner::Symbol {
+RULE(identifier)->Symbol {
   TRACE;
 
   auto sym = p.intern_this();
@@ -740,7 +757,7 @@ RULE(type_inner)->NodeRef {
   }
 
   p.EXPECT(Token::Identifier);
-  return -1;
+  return NodeRef(-1);
 }
 
 RULE(type)->NodeRef {
@@ -809,7 +826,7 @@ RULE(expr_inner)->NodeRef {
   }
 
   p.EXPECT(Token::Pass, Token::Int);
-  return -1;
+  return NodeRef(-1);
 }
 
 RULE(expr)->NodeRef {
@@ -832,7 +849,7 @@ RULE(fn)->NodeRef {
 
   auto params = parameter_list(p);
 
-  NodeRef type = 0;
+  auto type = NodeRef(0);
 
   if (not p.check(Token::Eq)) {
     type = parse::type(p);
@@ -846,7 +863,7 @@ RULE(fn)->NodeRef {
 
   p.expect(Token::Semicolon);
 
-  return 0;
+  return NodeRef(0);
 }
 
 RULE(toplevel)->NodeRef {
@@ -858,7 +875,7 @@ RULE(toplevel)->NodeRef {
   }
 
   p.EXPECT(Token::Fn);
-  return -1;
+  return NodeRef(-1);
 }
 
 RULE(main)->NodeRef {
@@ -897,12 +914,49 @@ constexpr auto tag_to_string(Token::Tag tag) -> char const * {
 #undef X_T2S
 }
 
-void pretty_print(Parser const &p, NodeRef node, unsigned indent = 0) {
+void Symbol::pp(Parser const &p, unsigned int indent) {
+  auto slice = p.interner.slice(*this);
+  std::printf("%.*s", static_cast<int>(slice.length), slice.data);
+}
+
+void NodeRef::pp(Parser const &p, unsigned int indent) {
+  pretty_print(p, this->inner, indent + 1);
+}
+
+void SpanRef::pp(Parser const &p, unsigned int indent) {
+}
+
+void pretty_print(Parser const &p, std::size_t node, unsigned indent = 0) {
   while (indent-- > 0) {
     std::printf("  ");
   }
 
+#undef S
+#undef Z
+#undef N
+
+  auto nd = p.nodes[node];
+
   // uhh
+#define S(n) Symbol(node).pp(p, indent + 1)
+#define Z(n) std::printf("%zu", p.nodes[node].n)
+#define N(n) p.nodes[node].as.exp_identifier.i_name.pp(p, indent + 1)
+#define XP0(M)
+#define XP1(M, A) A;
+#define XP2(M, A, B)
+#define XP3(M, A, B, C)
+#define XP4(M, A, B, C, D)
+#define XPP(E, M, N, ...)                                                      \
+  case Parser::Node::E:                                                        \
+    XP##N(N __VA_OPT__(, ) __VA_ARGS__);                                       \
+    break;
+
+  switch (nd.tag) {
+    // TODO: make this work
+    // X_AST_NODE(XPP)
+  default:
+    break;
+  }
 }
 
 auto main() -> int {
@@ -919,7 +973,7 @@ auto main() -> int {
 
   try {
     auto got = parse::main(parser);
-    pretty_print(parser, got);
+    got.pp(parser, 0);
   } catch (UnexpectedTokenExn const &exn) {
     char const *got = tag_to_string(exn.got);
 
