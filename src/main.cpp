@@ -714,8 +714,12 @@ struct Parser {
 
 static_assert(sizeof(Parser::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
 
+constexpr bool ALLOW_TRACE = false;
+#define TRACE                                                                  \
+  if (ALLOW_TRACE)                                                             \
+  std::printf("trace: %s\n", __func__)
+
 namespace parse {
-#define TRACE std::printf("trace: %s\n", __func__)
 #define RULE(n) auto n(Parser &p)
 
 RULE(identifier)->Interner::Symbol {
@@ -893,6 +897,14 @@ constexpr auto tag_to_string(Token::Tag tag) -> char const * {
 #undef X_T2S
 }
 
+void pretty_print(Parser const &p, NodeRef node, unsigned indent = 0) {
+  while (indent-- > 0) {
+    std::printf("  ");
+  }
+
+  // uhh
+}
+
 auto main() -> int {
   auto file = File("thing.tl", FileOpenFlags::Read | FileOpenFlags::Text);
   auto textbuf = file.read_all();
@@ -906,7 +918,8 @@ auto main() -> int {
   auto parser = Parser(lexer);
 
   try {
-    parse::main(parser);
+    auto got = parse::main(parser);
+    pretty_print(parser, got);
   } catch (UnexpectedTokenExn const &exn) {
     char const *got = tag_to_string(exn.got);
 
