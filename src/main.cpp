@@ -732,6 +732,7 @@ struct Parser {
 static_assert(sizeof(Parser::Node) == (MAX_WORDS + 1) * sizeof(std::size_t));
 
 constexpr bool ALLOW_TRACE = false;
+
 #define TRACE                                                                  \
   if (ALLOW_TRACE)                                                             \
   std::printf("trace: %s\n", __func__)
@@ -914,46 +915,91 @@ constexpr auto tag_to_string(Token::Tag tag) -> char const * {
 #undef X_T2S
 }
 
+void do_indent(int n) {
+  TRACE;
+
+  if (n > 0) {
+    std::putchar('|');
+
+    while (n-- > 0) {
+      std::printf("  ");
+    }
+  }
+}
+
 void Symbol::pp(Parser const &p, unsigned int indent) {
+  TRACE;
+  do_indent(indent);
   auto slice = p.interner.slice(*this);
-  std::printf("%.*s", static_cast<int>(slice.length), slice.data);
+  std::printf("slice: \"%.*s\"", static_cast<int>(slice.length), slice.data);
+  std::putchar('\n');
 }
 
 void NodeRef::pp(Parser const &p, unsigned int indent) {
-  pretty_print(p, this->inner, indent + 1);
+  TRACE;
+  pretty_print(p, this->inner, indent);
 }
 
 void SpanRef::pp(Parser const &p, unsigned int indent) {
+  TRACE;
+  std::printf("span: %zu", this->inner);
+  std::putchar('\n');
 }
 
 void pretty_print(Parser const &p, std::size_t node, unsigned indent = 0) {
-  while (indent-- > 0) {
-    std::printf("  ");
-  }
+  TRACE;
+  do_indent(indent);
 
+  auto nd = p.nodes[node];
+
+  auto d = NodeRef(0);
+  auto s = Symbol(0);
+  auto *m = &nd.as;
+  size_t z = 0;
+
+  if (nd.tag == Parser::Node::Span) {
+    std::printf("Span\n");
+
+    for (std::size_t i = 0; i < nd.as.span.length - 1; i++) {
+      NodeRef(p.span_data[nd.as.span.offset + i - 1]).pp(p, indent + 1);
+    }
+
+    return;
+  }
 #undef S
 #undef Z
 #undef N
 
-  auto nd = p.nodes[node];
-
   // uhh
-#define S(n) Symbol(node).pp(p, indent + 1)
-#define Z(n) std::printf("%zu", p.nodes[node].n)
-#define N(n) p.nodes[node].as.exp_identifier.i_name.pp(p, indent + 1)
-#define XP0(M)
-#define XP1(M, A) A;
-#define XP2(M, A, B)
-#define XP3(M, A, B, C)
-#define XP4(M, A, B, C, D)
-#define XPP(E, M, N, ...)                                                      \
-  case Parser::Node::E:                                                        \
-    XP##N(N __VA_OPT__(, ) __VA_ARGS__);                                       \
-    break;
+#define S(n)                                                                   \
+  s = Q->n;                                                                    \
+  Symbol(s).pp(p, indent + 1)
+
+#define Z(n)                                                                   \
+  z = Q->n;                                                                    \
+  std::printf("%zu", z)
+
+#define N(n)                                                                   \
+  d = Q->n;                                                                    \
+  d.pp(p, indent + 1)
+
+#define CW(E, M, ...)                                                          \
+  case Parser::Node::E: {                                                      \
+    std::printf(#E "\n");                                                      \
+    auto *Q = &m->M;                                                           \
+    __VA_ARGS__;                                                               \
+  } break;
+
+#define XP0(E, M)
+#define XP1(E, M, A) CW(E, M, A)
+#define XP2(E, M, A, B) CW(E, M, A; B)
+#define XP3(E, M, A, B, C) CW(E, M, A; B; C)
+#define XP4(E, M, A, B, C, D) CW(E, M, A; B; C; D)
+#define XPP(E, M, N, ...) XP##N(E, M __VA_OPT__(, ) __VA_ARGS__)
 
   switch (nd.tag) {
     // TODO: make this work
-    // X_AST_NODE(XPP)
+    X_AST_NODE(XPP)
   default:
     break;
   }
