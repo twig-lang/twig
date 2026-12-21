@@ -776,16 +776,9 @@ RULE(parameter)->NodeRef {
   auto name = identifier(p);
   auto ty = type(p);
 
-  return p.add_node(Parser::Node{
-      .tag = Parser::Node::ParamPositional,
-      .as{
-          .param_positional =
-              {
-                  .i_name = name,
-                  .n_type = ty,
-              },
-      },
-  });
+  return p.add_node(
+      Parser::Node{.tag = Parser::Node::ParamPositional,
+                   .as{.param_positional = {.i_name = name, .n_type = ty}}});
 }
 
 RULE(parameter_list)->NodeRef {
@@ -864,7 +857,11 @@ RULE(fn)->NodeRef {
 
   p.expect(Token::Semicolon);
 
-  return NodeRef(0);
+  return p.add_node(Parser::Node{.tag = Parser::Node::TopFn,
+                                 .as{.top_fn{.i_name = name,
+                                             .n_parameters = params,
+                                             .n_return = type,
+                                             .n_value = value}}});
 }
 
 RULE(toplevel)->NodeRef {
@@ -890,14 +887,8 @@ RULE(main)->NodeRef {
   }
 
   auto span = p.create_span(tops);
-  return p.add_node(Parser::Node{
-      .tag = Parser::Node::WFile,
-      .as{
-          .w_file{
-              .n_span = span,
-          },
-      },
-  });
+  return p.add_node(
+      Parser::Node{.tag = Parser::Node::WFile, .as{.w_file{.n_span = span}}});
 }
 
 #undef RULE
@@ -918,12 +909,8 @@ constexpr auto tag_to_string(Token::Tag tag) -> char const * {
 void do_indent(int n) {
   TRACE;
 
-  if (n > 0) {
-    std::putchar('|');
-
-    while (n-- > 0) {
-      std::printf("  ");
-    }
+  while (n-- > 0) {
+    std::printf("  ");
   }
 }
 
@@ -937,6 +924,7 @@ void Symbol::pp(Parser const &p, unsigned int indent) {
 
 void NodeRef::pp(Parser const &p, unsigned int indent) {
   TRACE;
+  do_indent(indent);
   pretty_print(p, this->inner, indent);
 }
 
@@ -948,7 +936,7 @@ void SpanRef::pp(Parser const &p, unsigned int indent) {
 
 void pretty_print(Parser const &p, std::size_t node, unsigned indent = 0) {
   TRACE;
-  do_indent(indent);
+  // do_indent(indent);
 
   auto nd = p.nodes[node];
 
@@ -958,10 +946,11 @@ void pretty_print(Parser const &p, std::size_t node, unsigned indent = 0) {
   size_t z = 0;
 
   if (nd.tag == Parser::Node::Span) {
-    std::printf("Span\n");
+    std::printf("Span[%zu]\n", nd.as.span.length);
 
-    for (std::size_t i = 0; i < nd.as.span.length - 1; i++) {
-      NodeRef(p.span_data[nd.as.span.offset + i - 1]).pp(p, indent + 1);
+    for (std::size_t i = 0; i < nd.as.span.length; i++) {
+      do_indent(indent + 1);
+      pretty_print(p, p.span_data[nd.as.span.offset + i].inner, indent + 1);
     }
 
     return;
@@ -990,7 +979,7 @@ void pretty_print(Parser const &p, std::size_t node, unsigned indent = 0) {
     __VA_ARGS__;                                                               \
   } break;
 
-#define XP0(E, M)
+#define XP0(E, M) CW(E, M)
 #define XP1(E, M, A) CW(E, M, A)
 #define XP2(E, M, A, B) CW(E, M, A; B)
 #define XP3(E, M, A, B, C) CW(E, M, A; B; C)
