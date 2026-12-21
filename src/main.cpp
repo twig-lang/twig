@@ -365,6 +365,8 @@ private:
     }
 
     if (std::isdigit(*m_head)) {
+      m_last.extra.integer = -1;
+
       m_last.tag = Token::Int;
 
       while (std::isdigit(*m_head) or *m_head == '_') {
@@ -944,6 +946,11 @@ void pretty_print(Parser const &p, std::size_t node, unsigned indent = 0) {
   auto s = Symbol(0);
   auto *m = &nd.as;
   size_t z = 0;
+
+  if (nd.tag == Parser::Node::ExprInteger) {
+    std::printf("integer: %lu\n", nd.as.integer);
+    return;
+  }
 
   if (nd.tag == Parser::Node::Span) {
     std::printf("Span[%zu]\n", nd.as.span.length);
